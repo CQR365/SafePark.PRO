@@ -1,0 +1,60 @@
+# ISOhub.PRO — Firestore and Storage rules log
+
+Purpose: one running list of every rule change the ISO module needs, so rules are updated ONCE at the end of the build.
+Nothing in this module can save or read data until these are applied in the Firebase console (project `safepark-pro`).
+Status values: PLANNED (in design) / BUILT (code written, uses this path) / RULE NEEDED (confirm before publish).
+
+Last updated: 30 Nov 2026
+
+## Roles used by the rules
+- `auditor`: reads and writes across the organisations it is assigned to.
+- `admin`: client admin, full access inside its own organisation.
+- `dept`: department user, sees and answers only requests for its own department(s).
+- Membership record: `iso_members/{uid}` = { orgIds[], role, departments[] }. Rules read this document to decide access.
+
+## Firestore collections
+| # | Collection | Purpose | Read | Write | Status |
+|---|------------|---------|------|-------|--------|
+| 1 | `iso_members/{uid}` | User role, organisations, departments | own doc; admin of the org; auditor | admin of the org; platform owner | BUILT (isohub.html v0.1) |
+| 2 | `iso_orgs/{orgId}` | Organisation profile, sites, standards in play | members of the org | admin; auditor (scope fields) | BUILT (isohub.html v0.1) |
+| 3 | `iso_departments/{id}` (orgId field) | Department list per org | members of the org | admin | BUILT (isohub.html v0.1) |
+| 4 | `iso_scope/{id}` (orgId, standard) | Scope statement, exclusions with justification, sites, headcount, shifts | members of the org | admin; auditor | PLANNED |
+| 5 | `iso_audits/{id}` (orgId, stage) | Audit plans, Stage 1, Stage 2, surveillance, programme | members of the org | auditor; admin | PLANNED |
+| 6 | `iso_requests/{id}` (orgId, dept, clause) | Questions and evidence requests to departments | auditor/admin; dept user only where dept matches | auditor/admin create; dept user may update response fields only | BUILT (isohub.html v0.1) |
+| 7 | `iso_evidence/{id}` (orgId, requestId, storagePath) | Metadata for uploaded files (photos, documents) | members of the org (dept: own dept) | members of the org (create); admin/auditor (update, delete) | BUILT (isohub.html v0.1) |
+| 8 | `iso_findings/{id}` (orgId, type NCR/OFI, grade) | Nonconformities and opportunities | members of the org | auditor create/grade; admin/dept respond | BUILT (isohub.html v0.1) |
+| 9 | `iso_actions/{id}` (orgId, findingId) | Corrective actions with cause, owner, due, closure evidence | members of the org (dept: own) | admin; owner updates progress | BUILT (isohub.html v0.1) |
+| 10 | `iso_legal_library/{id}` | Shared catalogue of laws and frameworks users choose from | any signed-in ISO user | platform owner only | PLANNED |
+| 11 | `iso_legal_register/{id}` (orgId, libraryId) | Each organisation's selected laws, evaluation, owner, evidence | members of the org | admin; assigned owner updates evaluation | PLANNED |
+| 12 | `iso_horizon/{id}` | Horizon scan results shared to ISO users | any signed-in ISO user | platform owner / scheduled scan only | PLANNED |
+| 13 | `iso_activity/{id}` (orgId) | Audit trail of who changed what and when | admin; auditor | create only by members; no update or delete | BUILT (isohub.html v0.1) |
+
+## Existing paths the module may read (confirm they already permit this)
+- `horizon/{doc}` in the existing SafeMarine state collection (weekly scan output). If the ISO module reads it directly, the existing rule must allow ISO users to read it. Preferred: the scan also writes to `iso_horizon` so no existing rule is touched.
+
+## Storage rules (Firebase Storage, bucket `safepark-pro.firebasestorage.app`)
+| # | Path | Purpose | Read | Write | Limits | Status |
+|---|------|---------|------|-------|--------|--------|
+| S1 | `iso/{orgId}/evidence/{requestId}/{file}` | Evidence uploads: photos, PDFs, Office files | members of the org; auditor | members of the org | size cap per file (proposed 25 MB); allowed types image/*, application/pdf, Office, text/csv | BUILT (isohub.html v0.1) |
+| S2 | `iso/{orgId}/reports/{file}` | Generated audit plans and reports | members of the org | auditor; admin | PDF only | PLANNED |
+
+## Console and setup dependencies (not rules, but needed for the module to work)
+- Firebase Authentication: the module signs in with email and password, so the Email/Password provider must be enabled in the console and each user needs an account. The rules depend on `request.auth.uid`; the existing park modules use a browser-stored context instead, so ISO is the first module that needs real sign-in.
+- First administrator (bootstrap): create `iso_members/{uid}` by hand in the console for the first user, e.g. { orgIds:["gss"], role:"auditor", name:"..." }, and `iso_orgs/gss` = { name:"..." }. After that, further users are added the same way until a user-admin screen is built.
+- Storage: `firebase-storage.js` is loaded by isohub.html; the bucket already exists in `firebase-config.js`.
+- Indexes: all v0.1 queries filter on `orgId` only, so no composite indexes are needed yet. Log any added later.
+- Evidence file links are stored as download URLs; Storage rules (S1) still control who can fetch the file.
+
+## Built so far (v0.1)
+- Sign-in, organisation switch, role-aware views (auditor/admin see all; department users see their own department's requests and actions).
+- Requests: create, answer, evidence upload (Storage S1), accept, return, raise finding.
+- Findings: Major NC, Minor NC, OFI with clause, evidence and requirement; close only when all actions are closed.
+- Actions: correction, root cause, corrective action, owner, due date, closure note and evidence, verify and close.
+- Setup: departments. Activity log written to `iso_activity` on each step.
+
+## Not built yet
+Scope, Stage 1, Stage 2, audit plans and reports, legal register and library, horizon scan, other standards' layers, email reminders, member admin screen.
+
+## Change history
+- 30 Nov 2026: log created; collections 1 to 13 and storage paths S1 to S2 planned.
+- 30 Nov 2026: isohub.html v0.1 built; collections 1, 2, 3, 6, 7, 8, 9, 13 and storage S1 now in use. `iso_legal_library` will be seeded from `iso/legal-library-seed.json` (108 entries) when the library screen is built.

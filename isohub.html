@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISOhub.PRO - Certification Pathway (v0.1 core)</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--ink:#14202b;--mute:#5b6b79;--line:#d5dde4;--bg:#f4f6f8;--card:#fff;--accent:#0b4f6c;--ok:#1b7a43;--warn:#b26a00;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+header .who{font-size:13px;opacity:.9}
+nav{display:flex;gap:4px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:0;background:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:14px;color:var(--mute)}
+nav button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:150px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:70px}
+textarea:disabled,input:disabled{background:#eef1f4;color:var(--ink);border-style:dashed}
+button.btn{background:var(--accent);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
+button.btn.alt{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+button.btn.sm{padding:4px 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:#fff}
+.pill.open{border-color:var(--warn);color:var(--warn)}
+.pill.done{border-color:var(--ok);color:var(--ok)}
+.pill.bad{border-color:var(--bad);color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{font-size:26px;display:block}
+.muted{color:var(--mute);font-size:13px}
+.hide{display:none}
+.msg{padding:10px 12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
+.file{display:inline-block;margin:2px 6px 2px 0;font-size:13px}
+dialog{border:1px solid var(--line);border-radius:12px;max-width:640px;width:92%;padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+<header>
+  <h1>ISOhub.PRO <span class="muted" style="color:#cfe3ec">certification pathway</span></h1>
+  <span class="who" id="who"></span>
+  <select id="orgSel" class="hide" style="width:auto"></select>
+  <button class="btn alt sm" id="outBtn" onclick="signOut()" style="display:none">Sign out</button>
+</header>
+
+<section id="loginView" style="max-width:380px;margin:60px auto;padding:0 16px">
+  <div class="card">
+    <h2 style="margin-top:0">Sign in</h2>
+    <label>Email</label><input id="em" type="email" autocomplete="username">
+    <label style="margin-top:8px">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <p><button class="btn" onclick="signIn()">Sign in</button></p>
+    <div id="loginMsg" class="muted"></div>
+  </div>
+</section>
+
+<section id="appView" class="hide">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</section>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+
+<script>
+/* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
+   All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
+   Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
+const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
+const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
+const MAX_MB=25;
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[]};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>{if(!d)return'';const x=d.toDate?d.toDate():new Date(d);return isNaN(x)?'':x.toLocaleDateString('en-GB')};
+const ukd=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(v||'')};
+const ref=p=>{const d=new Date();return p+'-'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,5).toUpperCase()};
+const isStaff=()=>me&&(me.role==='auditor'||me.role==='admin');
+const myDepts=()=>(me&&me.departments)||[];
+const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+
+function boot(){
+  if(!window.firebaseInitialized||!window.firebaseDb){setTimeout(boot,150);return}
+  db=window.firebaseDb;auth=window.firebaseAuth||firebase.auth();storage=firebase.storage();
+  auth.onAuthStateChanged(onUser);
+}
+async function signIn(){
+  $('loginMsg').textContent='';
+  try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)}
+  catch(e){$('loginMsg').textContent='Sign-in failed: '+e.message}
+}
+function signOut(){auth.signOut()}
+
+async function onUser(u){
+  if(!u){me=null;$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('outBtn').style.display='none';$('who').textContent='';return}
+  let snap;
+  try{snap=await db.collection(C.members).doc(u.uid).get()}catch(e){return showFatal('Could not read your ISO membership ('+e.code+'). Firestore rules for iso_members may not be applied yet.')}
+  if(!snap.exists||!(snap.data().orgIds||[]).length)return showFatal('You are signed in as '+esc(u.email)+' but have no ISO access yet. Ask your administrator to add you.');
+  me=Object.assign({uid:u.uid,email:u.email},snap.data());
+  $('who').textContent=(me.name||u.email)+' · '+me.role;$('outBtn').style.display='';
+  $('loginView').classList.add('hide');$('appView').classList.remove('hide');
+  for(const id of me.orgIds){try{const o=await db.collection(C.orgs).doc(id).get();orgs[id]=o.exists?o.data():{name:id}}catch(_){orgs[id]={name:id}}}
+  const sel=$('orgSel');sel.innerHTML=me.orgIds.map(id=>`<option value="${esc(id)}">${esc(orgs[id].name||id)}</option>`).join('');
+  sel.classList.toggle('hide',me.orgIds.length<2);sel.onchange=()=>{orgId=sel.value;load()};
+  orgId=me.orgIds[0];load();
+}
+function showFatal(t){$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('loginMsg').innerHTML='<div class="msg">'+t+'</div>'}
+
+async function load(){
+  const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
+  try{
+    const [r,f,a,e,d]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d};
+  }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
+  buildNav();render();
+}
+function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
+function buildNav(){
+  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions']];if(isStaff())tabs.push(['setup','Setup']);
+  $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+}
+function go(v){view=v;buildNav();render()}
+function render(){({dash,req:renderReq,find:renderFind,act:renderAct,setup:renderSetup})[view]()}
+
+/* ---------- Dashboard ---------- */
+function dash(){
+  const R=mine(cache.requests),F=cache.findings,A=mine(cache.actions);
+  const today=new Date().toISOString().slice(0,10);
+  const open=R.filter(r=>r.status==='Open'||r.status==='Returned');
+  const overdue=open.filter(r=>r.due&&r.due<today);
+  const toReview=R.filter(r=>r.status==='Answered');
+  const openF=F.filter(f=>f.status!=='Closed');
+  const openA=A.filter(a=>a.status!=='Closed');
+  const late=openA.filter(a=>a.due&&a.due<today);
+  $('main').innerHTML=`<div class="kpis">
+    <div class="kpi"><b>${open.length}</b>requests waiting for an answer</div>
+    <div class="kpi"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
+    <div class="kpi"><b>${toReview.length}</b>answers to review</div>
+    <div class="kpi"><b>${openF.length}</b>open findings</div>
+    <div class="kpi"><b>${openA.length}</b>open actions</div>
+    <div class="kpi"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
+    <div class="card"><b>${esc(orgs[orgId]?.name||orgId)}</b><div class="muted">Request → answer with evidence → review → finding → corrective action → closure. Use the tabs above.</div></div>`;
+}
+
+/* ---------- Requests ---------- */
+function renderReq(){
+  const R=mine(cache.requests).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newReq()">+ New request</button></p>':''}
+  <div class="card"><table><tr><th>Ref</th><th>Department</th><th>Clause</th><th>Request</th><th>Due</th><th>Status</th><th></th></tr>
+  ${R.map(r=>`<tr><td>${esc(r.ref)}</td><td>${esc(r.dept)}</td><td>${esc(r.standard||'')} ${esc(r.clause||'')}</td><td>${esc(r.text)}</td><td>${esc(ukd(r.due))}</td>
+  <td><span class="pill ${r.status==='Accepted'?'done':r.status==='Returned'?'bad':'open'}">${esc(r.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openReq('${r.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No requests yet.</td></tr>'}</table></div>`;
+}
+function deptOptions(){const d=cache.depts.map(x=>x.name).sort();return d.length?d.map(n=>`<option>${esc(n)}</option>`).join(''):'<option value="">(add departments first)</option>'}
+function newReq(){
+  openDlg(`<h3>New request</h3>
+  <div class="row"><div><label>Department</label><select id="n_dept">${deptOptions()}</select></div>
+  <div><label>Standard</label><select id="n_std">${STANDARDS.map(s=>`<option>${s}</option>`).join('')}</select></div>
+  <div><label>Clause</label><input id="n_cl" list="cl"><datalist id="cl">${CLAUSES.map(c=>`<option>${c}`).join('')}</datalist></div></div>
+  <label>Question or evidence wanted</label><textarea id="n_txt"></textarea>
+  <div class="row"><div><label>Due date</label><input id="n_due" type="date"></div></div>
+  <p><button class="btn" onclick="saveReq()">Send request</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveReq(){
+  const txt=$('n_txt').value.trim();if(!txt||!$('n_dept').value)return alert('Choose a department and enter the request.');
+  const doc={orgId,ref:ref('REQ'),dept:$('n_dept').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const r=await db.collection(C.requests).add(doc);log('request created',doc.ref);closeDlg();await load();go('req');
+}
+function filesFor(type,id){return cache.evidence.filter(e=>e.parentType===type&&e.parentId===id)}
+function fileLinks(type,id){const f=filesFor(type,id);return f.length?f.map(e=>`<a class="file" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.name)}</a>`).join(''):'<span class="muted">No files yet</span>'}
+function openReq(id){
+  const r=cache.requests.find(x=>x.id===id);if(!r)return;
+  const canAnswer=(r.status==='Open'||r.status==='Returned')&&(isStaff()||myDepts().includes(r.dept));
+  const canReview=isStaff()&&r.status==='Answered';
+  openDlg(`<h3>${esc(r.ref)} · ${esc(r.dept)}</h3>
+  <p><b>${esc(r.standard||'')} ${esc(r.clause||'')}</b> — ${esc(r.text)}</p>
+  <p class="muted">Due ${esc(r.due?ukd(r.due):'not set')} · raised by ${esc(r.createdByName||'')} · ${esc(r.status)}</p>
+  ${r.reviewNote?`<p class="msg">Reviewer note: ${esc(r.reviewNote)}</p>`:''}
+  <label>Answer</label><textarea id="a_txt" ${canAnswer?'':'disabled'}>${esc(r.response||'')}</textarea>
+  <p><label>Evidence (photos, PDFs, documents; max ${MAX_MB} MB each)</label><span id="fl">${fileLinks('request',id)}</span></p>
+  ${canAnswer?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('request','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${canAnswer?`<button class="btn" onclick="submitAnswer('${id}')">Submit answer</button>`:''}
+  ${canReview?`<button class="btn" onclick="review('${id}','Accepted')">Accept</button><button class="btn alt" onclick="review('${id}','Returned')">Return for more</button><button class="btn alt" onclick="raiseFromReq('${id}')">Raise finding</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function submitAnswer(id){
+  await db.collection(C.requests).doc(id).update({response:$('a_txt').value.trim(),status:'Answered',answeredBy:me.uid,answeredAt:ts()});
+  log('request answered',id);closeDlg();await load();go('req');
+}
+async function review(id,st){
+  let note='';if(st==='Returned'){note=prompt('What is still needed?')||'';if(!note)return}
+  await db.collection(C.requests).doc(id).update({status:st,reviewNote:note,reviewedBy:me.uid,reviewedAt:ts()});
+  log('request '+st.toLowerCase(),id);closeDlg();await load();go('req');
+}
+
+/* ---------- Evidence upload (Firebase Storage) ---------- */
+async function upload(type,parentId){
+  const input=$('a_file');if(!input||!input.files.length)return alert('Choose a file first.');
+  for(const f of input.files){
+    if(f.size>MAX_MB*1048576){alert(f.name+' is over '+MAX_MB+' MB.');continue}
+    const safe=f.name.replace(/[^\w.\-]+/g,'_');
+    const path=`iso/${orgId}/evidence/${parentId}/${Date.now()}_${safe}`;
+    try{
+      const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
+      const rec={orgId,parentType:type,parentId,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
+      const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
+    }catch(e){alert('Upload failed for '+f.name+': '+(e.code||e.message))}
+  }
+  input.value='';$('fl').innerHTML=fileLinks(type,parentId);log('evidence uploaded',parentId);
+}
+
+/* ---------- Findings ---------- */
+function renderFind(){
+  const F=cache.findings.slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newFinding()">+ Raise finding</button></p>':''}
+  <div class="card"><table><tr><th>Ref</th><th>Type</th><th>Clause</th><th>Description</th><th>Status</th><th></th></tr>
+  ${F.map(f=>`<tr><td>${esc(f.ref)}</td><td>${esc(f.type)}</td><td>${esc(f.standard||'')} ${esc(f.clause||'')}</td><td>${esc(f.description)}</td>
+  <td><span class="pill ${f.status==='Closed'?'done':'open'}">${esc(f.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openFinding('${f.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">No findings.</td></tr>'}</table></div>`;
+}
+function raiseFromReq(id){const r=cache.requests.find(x=>x.id===id);closeDlg();newFinding(r)}
+function newFinding(r){
+  openDlg(`<h3>Raise finding</h3>
+  <div class="row"><div><label>Type</label><select id="f_type"><option>Major NC</option><option selected>Minor NC</option><option>OFI</option></select></div>
+  <div><label>Standard</label><select id="f_std">${STANDARDS.map(s=>`<option ${r&&r.standard===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  <div><label>Clause</label><input id="f_cl" list="cl2" value="${esc(r?r.clause:'')}"><datalist id="cl2">${CLAUSES.map(c=>`<option>${c}`).join('')}</datalist></div>
+  <div><label>Department</label><select id="f_dept">${deptOptions()}</select></div></div>
+  <label>Description of the nonconformity</label><textarea id="f_desc"></textarea>
+  <label>Relevant evidence</label><textarea id="f_ev">${r?esc(r.ref+': '+(r.response||'')):''}</textarea>
+  <label>Requirement</label><textarea id="f_req"></textarea>
+  <p><button class="btn" onclick="saveFinding('${r?r.id:''}')">Save finding</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+  if(r)$('f_dept').value=r.dept;
+}
+async function saveFinding(reqId){
+  const d=$('f_desc').value.trim();if(!d)return alert('Describe the finding.');
+  const doc={orgId,ref:ref($('f_type').value==='OFI'?'OFI':'NCR'),type:$('f_type').value,standard:$('f_std').value,clause:$('f_cl').value.trim(),dept:$('f_dept').value,description:d,evidenceText:$('f_ev').value.trim(),requirement:$('f_req').value.trim(),requestId:reqId||'',status:'Open',raisedBy:me.uid,raisedByName:me.name||me.email,createdAt:ts()};
+  await db.collection(C.findings).add(doc);log('finding raised',doc.ref);closeDlg();await load();go('find');
+}
+function openFinding(id){
+  const f=cache.findings.find(x=>x.id===id);if(!f)return;
+  const acts=cache.actions.filter(a=>a.findingId===id);
+  openDlg(`<h3>${esc(f.ref)} · ${esc(f.type)}</h3>
+  <p class="muted">${esc(f.standard)} ${esc(f.clause)} · ${esc(f.dept||'')} · ${esc(f.status)}</p>
+  <p><b>Nonconformity:</b> ${esc(f.description)}</p><p><b>Evidence:</b> ${esc(f.evidenceText||'')}</p><p><b>Requirement:</b> ${esc(f.requirement||'')}</p>
+  <p><b>Actions:</b> ${acts.map(a=>esc(a.ref)+' ('+esc(a.status)+')').join(', ')||'<span class="muted">none yet</span>'}</p>
+  <div class="row">${f.type!=='OFI'?`<button class="btn" onclick="newAction('${id}')">Add corrective action</button>`:''}
+  ${isStaff()&&f.status!=='Closed'?`<button class="btn alt" onclick="closeFinding('${id}')">Close finding</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function closeFinding(id){
+  if(cache.actions.some(a=>a.findingId===id&&a.status!=='Closed'))return alert('Close its corrective actions first.');
+  await db.collection(C.findings).doc(id).update({status:'Closed',closedBy:me.uid,closedAt:ts()});log('finding closed',id);closeDlg();await load();go('find');
+}
+
+/* ---------- Actions ---------- */
+function renderAct(){
+  const A=mine(cache.actions).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+  const today=new Date().toISOString().slice(0,10);
+  $('main').innerHTML=`<div class="card"><table><tr><th>Ref</th><th>Finding</th><th>Owner</th><th>Due</th><th>Status</th><th></th></tr>
+  ${A.map(a=>{const f=cache.findings.find(x=>x.id===a.findingId);return `<tr><td>${esc(a.ref)}</td><td>${esc(f?f.ref:'')}</td><td>${esc(a.owner||'')}</td>
+  <td ${a.due&&a.due<today&&a.status!=='Closed'?'style="color:var(--bad)"':''}>${esc(ukd(a.due))}</td>
+  <td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openAction('${a.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No actions.</td></tr>'}</table></div>`;
+}
+function newAction(fid){
+  const f=cache.findings.find(x=>x.id===fid);closeDlg();
+  openDlg(`<h3>Corrective action for ${esc(f.ref)}</h3>
+  <label>Correction (immediate fix)</label><textarea id="x_cor"></textarea>
+  <label>Root cause</label><textarea id="x_cause"></textarea>
+  <label>Corrective action (to stop it recurring)</label><textarea id="x_act"></textarea>
+  <div class="row"><div><label>Owner</label><input id="x_own"></div><div><label>Due date</label><input id="x_due" type="date"></div></div>
+  <p><button class="btn" onclick="saveAction('${fid}')">Save action</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveAction(fid){
+  const f=cache.findings.find(x=>x.id===fid);const t=$('x_act').value.trim();if(!t)return alert('Enter the corrective action.');
+  const doc={orgId,ref:ref('ACT'),findingId:fid,dept:f.dept||'',correction:$('x_cor').value.trim(),cause:$('x_cause').value.trim(),action:t,owner:$('x_own').value.trim(),due:$('x_due').value,status:'Open',closureNote:'',createdBy:me.uid,createdAt:ts()};
+  await db.collection(C.actions).add(doc);log('action created',doc.ref);closeDlg();await load();go('act');
+}
+function openAction(id){
+  const a=cache.actions.find(x=>x.id===id);if(!a)return;const can=isStaff()||myDepts().includes(a.dept);
+  openDlg(`<h3>${esc(a.ref)}</h3><p class="muted">Owner ${esc(a.owner||'')} · due ${esc(ukd(a.due))} · ${esc(a.status)}</p>
+  <p><b>Correction:</b> ${esc(a.correction||'')}</p><p><b>Root cause:</b> ${esc(a.cause||'')}</p><p><b>Action:</b> ${esc(a.action)}</p>
+  <label>Closure note (what was done and how it was checked)</label><textarea id="c_note" ${can?'':'disabled'}>${esc(a.closureNote||'')}</textarea>
+  <p><label>Closure evidence</label><span id="fl">${fileLinks('action',id)}</span></p>
+  ${can&&a.status!=='Closed'?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('action','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can&&a.status==='Open'?`<button class="btn" onclick="setAct('${id}','Complete - awaiting verification')">Mark complete</button>`:''}
+  ${isStaff()&&a.status!=='Closed'?`<button class="btn" onclick="setAct('${id}','Closed')">Verify and close</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function setAct(id,st){
+  const n=$('c_note').value.trim();if(!n)return alert('Add a closure note first.');
+  await db.collection(C.actions).doc(id).update({status:st,closureNote:n,updatedBy:me.uid,updatedAt:ts()});log('action '+st,id);closeDlg();await load();go('act');
+}
+
+
+/* ---------- Setup (departments) ---------- */
+function renderSetup(){
+  $('main').innerHTML=`<div class="card"><h3 style="margin-top:0">Departments</h3>
+  <p class="muted">Requests are sent to a department. Department users only see their own department's requests.</p>
+  <div class="row"><div><label>New department</label><input id="d_name"></div><div style="flex:0"><button class="btn" onclick="addDept()">Add</button></div></div>
+  <p>${cache.depts.map(d=>`<span class="pill">${esc(d.name)}</span> `).join('')||'<span class="muted">None yet.</span>'}</p></div>`;
+}
+async function addDept(){
+  const n=$('d_name').value.trim();if(!n)return;
+  if(cache.depts.some(d=>d.name.toLowerCase()===n.toLowerCase()))return alert('That department already exists.');
+  await db.collection(C.depts).add({orgId,name:n,createdBy:me.uid,createdAt:ts()});log('department added',n);await load();go('setup');
+}
+
+/* ---------- helpers ---------- */
+function openDlg(h){$('dlgBody').innerHTML=h;$('dlg').showModal()}
+function closeDlg(){$('dlg').close()}
+async function log(what,ref){try{await db.collection(C.activity).add({orgId,what,ref,by:me.uid,byName:me.name||me.email,at:ts()})}catch(_){}}
+boot();
+</script>
+</body>
+</html>
