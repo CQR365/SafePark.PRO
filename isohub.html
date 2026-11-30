@@ -158,6 +158,7 @@ function dash(){
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="certTab='evmap';go('cert')"><b>${Math.round(STANDARDS.reduce((t,x)=>t+evPct(x),0)/STANDARDS.length)}%</b>of clauses have evidence</div>
     ${isStaff()?`<div class="kpi link" tabindex="0" role="button" onclick="go('setup')"><b>${Math.round(100*setupList().filter(x=>x.done).length/setupList().length)}%</b>of the setup is done</div>`:''}
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${chkData().filter(x=>x.state==='Checked').length} / ${cache.depts.length}</b>departments checked in the last 30 days</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${svStats().avg?svStats().avg+' / 5':'-'}</b>client satisfaction (${svStats().got} questionnaires returned)</div>
@@ -468,7 +469,40 @@ const RSTAT=['Not checked','Ready','Gap','Not applicable'];
 const sid=std=>orgId+'_'+std.replace(/\s/g,'');
 function renderCert(){
   const t=(k,n)=>`<button class="btn ${certTab===k?'':'alt'}" onclick="certTab='${k}';renderCert()">${n}</button> `;
-  $('main').innerHTML=`<p>${t('ctx','Context and parties ('+(cache.ctx||[]).length+')')}${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}</p>`+({ctx:ctxHtml,scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml}[certTab]||scopeHtml)();
+  $('main').innerHTML=`<p>${t('ctx','Context and parties ('+(cache.ctx||[]).length+')')}${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}${t('evmap','Evidence map')}</p>`+({ctx:ctxHtml,scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml,evmap:evHtml}[certTab]||scopeHtml)();
+}
+/* ---------- Evidence map: for every clause of each standard, what evidence exists in the system ---------- */
+const clHit=(k,cl)=>!!cl&&(k===cl||cl.startsWith(k+'.')||k.startsWith(cl+'.'));
+function evMap(std){
+  const S=cache.sets||[],M=cache.meets||[],A=cache.audits||[];
+  const done=A.filter(a=>/complet|closed|done/i.test(a.status||'')&&(!a.standards||!a.standards.length||a.standards.includes(std)));
+  const mr=M.filter(m=>/management review/i.test(m.type||'')&&(!m.standards||!m.standards.length||m.standards.includes(std)));
+  const sc=((cache.scope.find(x=>x.id===sid(std))||{}).statement||'').trim(),pol=cache.docs.filter(d=>/policy/i.test(d.type||'')).length,
+    obj=cache.objectives.filter(o=>o.standard===std).length,lg=cache.legal.filter(l=>l.evaluation&&l.evaluation!=='Not assessed'&&l.evaluation!=='Not applicable').length,
+    sv=(cache.surveys||[]).filter(x=>x.status==='Answered'||x.status==='Reviewed').length;
+  return(CLMAP[std]||[]).map(([k,t])=>{
+    const src=[],add=(n,l)=>{if(n)src.push(n+' '+l)};
+    let n=0;S.forEach(s=>s.items.forEach(it=>{if(it.std===std&&clHit(k,it.cl)&&(it.answer==='Yes'||it.answer==='Partly')&&((it.files||[]).length||filesFor('auditset',s.id+'~'+it.qid).length))n++}));add(n,'answers with evidence');
+    n=cache.requests.filter(r=>r.status==='Accepted'&&r.standard===std&&clHit(k,r.clause)).length;add(n,'accepted requests');
+    n=done.filter(a=>(a.clauses||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'completed audits');
+    if(/^4\.[12]$/.test(k))add((cache.ctx||[]).length,'context records');
+    if(k==='4.3'&&sc)add(1,'scope statement');
+    if(k==='5.2')add(pol,'policies');
+    if(/^6\.2/.test(k))add(obj,'objectives');
+    if(/^9\.2/.test(k))add(done.length,'completed audits');
+    if(k==='9.3')add(mr.length,'management reviews');
+    if(std!=='ISO 9001'&&(k==='6.1.3'||k==='9.1.2'))add(lg,'evaluated laws');
+    if(std==='ISO 9001'&&k==='9.1.2')add(sv,'client questionnaires');
+    if(/^7\.5/.test(k))add(cache.docs.length,'controlled documents');
+    const f=cache.findings.filter(x=>x.standard===std&&x.status!=='Closed'&&clHit(k,x.clause)).length;
+    return{k,t,src,f};
+  });
+}
+function evPct(std){const m=evMap(std);return m.length?Math.round(100*m.filter(x=>x.src.length).length/m.length):0}
+function evHtml(){
+  return `<p class="muted">For every clause, what evidence the system holds today: evidenced answers, accepted requests, completed audits and the built-in records. A clause with no evidence is a gap to fill before the CB asks. Open findings are shown against the clause they were raised on.</p>`+STANDARDS.map(std=>{const m=evMap(std);
+  return `<div class="card"><h3 style="margin-top:0">${std}</h3>${qBar('of clauses have some evidence ('+m.filter(x=>x.src.length).length+' of '+m.length+')',evPct(std))}
+  <table><tr><th>Clause</th><th>Title</th><th>Evidence held</th><th>Open findings</th></tr>${m.map(x=>`<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td><td>${x.src.length?esc(x.src.join(', ')):'<span class="pill bad">gap</span>'}</td><td>${x.f?'<span class="pill open">'+x.f+'</span>':''}</td></tr>`).join('')}</table></div>`}).join('');
 }
 function scopeHtml(){
   const can=isStaff();
