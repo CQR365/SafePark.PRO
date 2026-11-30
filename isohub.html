@@ -1053,14 +1053,19 @@ function pickedCl(pfx){return [...document.querySelectorAll('.'+pfx+'_c:checked'
 /* ---------- Objectives and KPIs (iso_objectives) and the three-year audit programme (iso_programme) ---------- */
 const OSTAT=['Planned','On track','At risk','Achieved','Dropped'];
 const PTYPE=['Departmental audit','Internal audit (system)','Process audit'];
+/* KPIs fed by the system itself: the client questionnaire score is read live from the returned questionnaires */
+function autoRead(k){
+  if(k.auto==='survey'||k.name==='Client questionnaire average score'){const x=svStats();if(x.avg)return{date:new Date().toISOString().slice(0,10),value:+x.avg,auto:true}}
+  return null;
+}
 function kpiState(k){
-  const r=(k.readings||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));const l=r[r.length-1];
+  const r=(k.readings||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));const l=autoRead(k)||r[r.length-1];
   if(!l||k.target===''||k.target==null||isNaN(+k.target))return {l,txt:l?'No target':'No readings',cls:''};
   const ok=k.dir==='max'?+l.value<=+k.target:+l.value>=+k.target;return {l,txt:ok?'On target':'Off target',cls:ok?'done':'open'};
 }
 /* Draft objectives built from the certified scope: one per standard's purpose, each with how it is achieved and evidenced. Targets: zero harm, zero spills, 100% delivered, client score 4 out of 5. */
 const DRAFTOBJ=[
- {standard:'ISO 9001',title:'Our people, equipment and vessels turn up fit and ready, and do the job the contract says',plan:'How: contract review before work is accepted; lessons-learned review when a job ends; client questionnaire after each project and at the six-monthly client reviews; any score of 1 or 2 raised as a finding.\nEvidence: contract review records, client questionnaires (ISOhub), complaints log, findings.\nOwner to be agreed with top management.',kpis:[{name:'Client questionnaire average score',unit:'/5',target:'4',dir:'min'},{name:'Jobs finished with no rework or complaint',unit:'%',target:'100',dir:'min'}]},
+ {standard:'ISO 9001',title:'Our people, equipment and vessels turn up fit and ready, and do the job the contract says',plan:'How: contract review before work is accepted; lessons-learned review when a job ends; client questionnaire after each project and at the six-monthly client reviews; any score of 1 or 2 raised as a finding.\nEvidence: contract review records, client questionnaires (ISOhub), complaints log, findings.\nOwner to be agreed with top management.',kpis:[{name:'Client questionnaire average score',unit:'/5',target:'4',dir:'min',auto:'survey'},{name:'Jobs finished with no rework or complaint',unit:'%',target:'100',dir:'min'}]},
  {standard:'ISO 14001',title:'No spills or discharges, and no breach of environmental law, on any vessel or job, including dive operations',plan:'How: fuel, oil and waste controls on each vessel; spill drills in the schedule; legal register applied to each country worked in and kept current by the horizon scan; carbon reduction plan actions.\nEvidence: drill records, bunkering and waste records, legal register and horizon review log, carbon workbook.\nOwner to be agreed with top management.',kpis:[{name:'Environmental incidents (spills, discharges, notices)',unit:'',target:'0',dir:'max'},{name:'CO2e reduction year on year',unit:'%',target:'5',dir:'min'}]},
  {standard:'ISO 45001',title:'Everyone working for us, employed or self-employed, goes home unhurt: dive operations are the highest-risk work',plan:'How: risk assessment for each job; competent and in-date crew and divers; near misses reported on the daily progress report; monthly H&S 33 returns from every department; incidents investigated to closure.\nEvidence: AFR record, incident register, near miss reports, competence records, H&S 33 returns.\nOwner to be agreed with top management.',kpis:[{name:'Accident frequency rate (AFR)',unit:'',target:'0',dir:'max'},{name:'Near misses reported per month',unit:'',target:'1',dir:'min'},{name:'Dive incidents',unit:'',target:'0',dir:'max'}]}];
 async function loadDraftObj(){
@@ -1072,7 +1077,7 @@ async function loadDraftObj(){
 }
 /* One screen to enter this period's KPI readings for every objective */
 function openReadings(){
-  const rows=[];cache.objectives.forEach(o=>(o.kpis||[]).forEach((k,i)=>{const st=kpiState(k);rows.push(`<tr><td>${esc(o.standard)}</td><td>${esc(k.name)}</td><td>${st.l?esc(st.l.value)+esc(k.unit||'')+' <span class="muted">('+esc(ukd(st.l.date))+')</span>':'<span class="muted">none</span>'}</td><td>${k.target!==''&&k.target!=null?(k.dir==='max'?'at most ':'at least ')+esc(k.target)+esc(k.unit||''):'<span class="muted">no target</span>'}</td><td><input class="rd_v" data-o="${o.id}" data-i="${i}" type="number" step="any" style="min-width:80px"></td></tr>`)}));
+  const rows=[];cache.objectives.forEach(o=>(o.kpis||[]).forEach((k,i)=>{const st=kpiState(k);rows.push(`<tr><td>${esc(o.standard)}</td><td>${esc(k.name)}</td><td>${st.l?esc(st.l.value)+esc(k.unit||'')+' <span class="muted">('+esc(ukd(st.l.date))+')</span>':'<span class="muted">none</span>'}</td><td>${k.target!==''&&k.target!=null?(k.dir==='max'?'at most ':'at least ')+esc(k.target)+esc(k.unit||''):'<span class="muted">no target</span>'}</td><td>${autoRead(k)?'<span class="muted">automatic, from the questionnaires</span>':`<input class="rd_v" data-o="${o.id}" data-i="${i}" type="number" step="any" style="min-width:80px">`}</td></tr>`)}));
   openDlg(`<h3>Enter readings</h3><p class="muted">Type this period's figure against each KPI. Leave a box empty to skip it.</p>
   <div class="row"><div><label>Reading date</label><input id="rd_d" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
   <div style="overflow:auto"><table><tr><th>Standard</th><th>KPI</th><th>Latest</th><th>Target</th><th>New reading</th></tr>${rows.join('')||'<tr><td colspan="5" class="muted">No objectives with KPIs yet.</td></tr>'}</table></div>
