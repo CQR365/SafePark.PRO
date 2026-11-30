@@ -134,14 +134,14 @@ function boot(){
 async function signIn(){
   $('loginMsg').textContent='';
   try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)}
-  catch(e){$('loginMsg').textContent='Sign-in failed: '+e.message}
+  catch(e){$('loginMsg').textContent=/wrong-password|user-not-found|invalid-credential|invalid-email/.test(e.code||'')?'Sign-in failed: check your email address and password.':/too-many-requests/.test(e.code||'')?'Too many attempts. Wait a few minutes and try again.':'Sign-in failed. '+friendly(e)}
 }
 function signOut(){auth.signOut()}
 
 async function onUser(u){
   if(!u){me=null;$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('outBtn').style.display='none';$('who').textContent='';return}
   let snap;
-  try{snap=await db.collection(C.members).doc(u.uid).get()}catch(e){return showFatal('Could not read your ISO membership ('+e.code+'). Firestore rules for iso_members may not be applied yet.')}
+  try{snap=await db.collection(C.members).doc(u.uid).get()}catch(e){return showFatal('Could not read your ISO membership. '+friendly(e))}
   if(!snap.exists||!(snap.data().orgIds||[]).length)return showFatal('You are signed in as '+esc(u.email)+' but have no ISO access yet. Ask your administrator to add you.');
   me=Object.assign({uid:u.uid,email:u.email},snap.data());
   $('who').textContent=(me.name||u.email)+' · '+me.role;$('outBtn').style.display='';
@@ -158,7 +158,7 @@ async function load(){
   try{
     const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy,hr]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys),q(C.hours)]);
     cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy,hours:hr};
-  }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
+  }catch(e){return $('main').innerHTML='<div class="msg">Could not load data. '+esc(friendly(e))+'</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
@@ -271,7 +271,7 @@ async function upload(type,parentId){
       const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
       const rec={orgId,parentType:type,parentId,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
       const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
-    }catch(e){alert('Upload failed for '+f.name+': '+(e.code||e.message))}
+    }catch(e){alert('Upload failed for '+f.name+'. '+friendly(e))}
   }
   input.value='';$('fl').innerHTML=fileLinks(type,parentId);log('evidence uploaded',parentId);
 }
@@ -780,7 +780,7 @@ async function upSet(id,i){
     try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
       const rec={orgId,parentType:'auditset',parentId:it.fid,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
       const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
-    }catch(e){alert('Upload failed for '+f.name+': '+(e.code||e.message))}
+    }catch(e){alert('Upload failed for '+f.name+'. '+friendly(e))}
   }
   input.value='';$('qf_'+i).innerHTML=fileLinks('auditset',it.fid);qLive(i);
 }
@@ -1590,6 +1590,16 @@ async function addDept(){
 /* ---------- helpers ---------- */
 function openDlg(h){const b=$('dlgBody');b.innerHTML=h;[...b.children].reverse().some(e=>{if(e.querySelector&&(e.matches('button')||e.querySelector('button.btn'))&&!e.querySelector('input,select,textarea')){e.classList.add('dact');return true}return false});$('dlg').showModal();$('dlg').scrollTop=0}
 function closeDlg(){$('dlg').close()}
+function friendly(e){const c=String((e&&(e.code||e.message))||e||'');
+  if(/permission-denied|unauthorized/.test(c))return 'You do not have permission to do that. If you should, the Firestore or Storage rules may not have been applied yet.';
+  if(/unauthenticated|requires-recent-login|id-token/.test(c))return 'You have been signed out. Sign in again and repeat that.';
+  if(/unavailable|network|deadline-exceeded|retry-limit/.test(c))return 'Could not reach the server. Check your connection and try again. Nothing was lost on this page.';
+  if(/not-found/.test(c))return 'That record no longer exists. Refresh the page.';
+  if(/quota|resource-exhausted/.test(c))return 'The storage or usage limit has been reached. Tell your administrator.';
+  if(/canceled/.test(c))return 'The upload was cancelled.';
+  return 'Something went wrong ('+(c||'unknown')+'). Try again, and if it keeps happening tell your administrator.'}
+function toast(t){let b=$('toast');if(!b){b=document.createElement('div');b.id='toast';b.className='msg';b.setAttribute('role','alert');b.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;margin:0';b.onclick=()=>b.remove();document.body.appendChild(b)}b.textContent=t+' (click to dismiss)'}
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&(r.code||/firebase|firestore/i.test(String(r.name||''))))toast(friendly(r))});
 async function log(what,ref){try{await db.collection(C.activity).add({orgId,what,ref,by:me.uid,byName:me.name||me.email,at:ts()})}catch(_){}}
 boot();
 </script>
