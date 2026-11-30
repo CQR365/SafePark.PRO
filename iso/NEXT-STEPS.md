@@ -24,7 +24,7 @@ Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), cl
 ## Still to do
 - Review the first-pass policy-to-clause mapping (`DOCCL`); add a clause picker to each document so it can be edited in the app.
 - Send the Head Office, Dive and Vessels department names exactly as used so the fixed months match (match is on "office", "dive", "vessel"/"marine").
-- Tell me which of the nine vessels is the WBC3 dive boat, and add the other boats not on CrewSmart.
+- Add the other boats not on CrewSmart with + Add vessel. WBC3 is not tracked specially (Stephen, 30 Nov 2026: will review what is needed); use each vessel's certification and due date fields.
 - Confirm the diving wording on the Intertek scope record (diving is inside scope and audited by Intertek, per Stephen).
 - Agree objectives, scope and context with Jamie (draft objectives are loaded by a button in Certification > Objectives).
 - Enter last year's AFR hours and injuries, and first client questionnaire results, so KPIs show readings.
