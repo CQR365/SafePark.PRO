@@ -871,6 +871,50 @@ function printCb(){
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(cbStd)} summary</title><style>body{font:12px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}h3{font-size:14px;margin:14px 0 4px;border-bottom:1px solid #000}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:4px;text-align:left;vertical-align:top}button,.msg{display:none}.pill{border:1px solid #000;padding:0 4px}</style></head><body><h1>${esc(cbStd)} management system summary</h1><div>${esc(org)} · ${esc(ukd(new Date().toISOString().slice(0,10)))}</div>${$('main').innerHTML.replace(/<button[^>]*>.*?<\/button>/g,'')}<script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
 }
 
+/* ---------- Document scan: read a policy in the browser, find the laws it cites, compare with the register and the horizon scan. Text is never stored. ---------- */
+const scNorm=t=>String(t).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').replace(/\b(the|etc)\b/g,' ').replace(/\s+/g,' ').trim();
+function scLoad(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+u));document.head.appendChild(s)})}
+async function scText(f){
+  const n=f.name.toLowerCase();
+  if(/\.(txt|md|html?|csv)$/.test(n))return (await f.text()).replace(/<[^>]+>/g,' ');
+  if(n.endsWith('.docx')){
+    if(!window.JSZip)await scLoad('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const z=await JSZip.loadAsync(await f.arrayBuffer()),x=await z.file('word/document.xml').async('string');
+    return x.replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+  }
+  if(n.endsWith('.pdf')){
+    if(!window.pdfjsLib){await scLoad('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let out='';
+    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),c=await pg.getTextContent();out+=c.items.map(v=>v.str).join(' ')+'\n'}
+    return out;
+  }
+  throw new Error('Use a .docx, .pdf or .txt file, or paste the text.');
+}
+async function scanDoc(id){
+  const box=$('sc_out'),f=$('sc_file').files[0];let text=($('sc_paste').value||'').trim();
+  box.innerHTML='<span class="muted">Reading…</span>';
+  try{if(!text){if(!f)return box.innerHTML='<span class="muted">Choose a file or paste the text first.</span>';text=await scText(f)}}
+  catch(e){return box.innerHTML='<div class="msg">'+esc(e.message)+' You can paste the text instead.</div>'}
+  await loadHorizon();const lib=await loadLibrary(),T=' '+scNorm(text)+' ';
+  const cited=lib.filter(l=>{const k=scNorm(l.title);return k.length>=12&&T.includes(' '+k+' ')});
+  const regBy={};cache.legal.forEach(l=>{regBy[l.libraryId]=l});
+  const linked=new Set([...document.querySelectorAll('.d_law:checked')].map(x=>x.value));
+  const rows=cited.map(l=>{const r=regBy[l.id];const st=r&&linked.has(r.id)?'linked':r?'unlinked':'noreg';return{l,r,st,flag:hzMatches(l.title).filter(hzOpen),stat:l.status&&l.status!=='Current'?l.status:''}});
+  const notFound=[...linked].map(x=>cache.legal.find(l=>l.id===x)).filter(r=>r&&!cited.some(c=>c.id===r.libraryId));
+  const known=cited.map(c=>scNorm(c.title));
+  const unk=[...new Set((text.match(/[A-Z][A-Za-z()&,' -]{4,90}? (?:Act|Regulations|Order|Rules) (?:19|20)\d\d/g)||[]).map(x=>x.trim()))].filter(x=>{const k=scNorm(x);return !known.some(n=>n.includes(k)||k.includes(n))}).slice(0,15);
+  window._scan=rows;
+  const unl=rows.filter(r=>r.st==='unlinked'),nor=rows.filter(r=>r.st==='noreg'),flg=rows.filter(r=>r.st!=='noreg'&&r.flag.length||r.stat);
+  box.innerHTML=`<div class="msg"><b>${cited.length} laws found in the text.</b> ${rows.filter(r=>r.st==='linked').length} already linked, ${unl.length} not linked, ${nor.length} not in your register.</div>
+  ${flg.length?`<p><b>Check for amendments:</b></p><ul>${flg.map(r=>`<li>${esc(r.l.title)} — ${r.flag.length?esc(r.flag.map(x=>x.name+': '+x.status).join('; ')):''}${r.stat?' library status: '+esc(r.stat):''}</li>`).join('')}</ul>`:'<p>No cited law is flagged by the horizon scan.</p>'}
+  ${unl.length?`<p><b>Cited but not linked:</b> <button class="btn sm" onclick="scLink()">Tick these ${unl.length} in the list above</button></p><ul>${unl.map(r=>`<li>${esc(r.l.title)}</li>`).join('')}</ul>`:''}
+  ${nor.length?`<p><b>In the library but not in your register</b> (add them in Legal, then link):</p><ul>${nor.map(r=>`<li>${esc(r.l.title)}</li>`).join('')}</ul>`:''}
+  ${notFound.length?`<p><b>Linked, but the text does not name them:</b> ${notFound.map(r=>esc(r.title)).join('; ')}. Check the link is right, or the wording may be short-hand.</p>`:''}
+  ${unk.length?`<p><b>Named in the text but not in the library:</b></p><ul>${unk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`;
+  if(id&&isStaff())try{await db.collection(C.docs).doc(id).update({lastScanOn:ts(),lastScanBy:me.name||me.email,lastScanNote:cited.length+' laws found; '+unl.length+' not linked; '+nor.length+' not in register; '+unk.length+' not in library'});log('document scanned',id)}catch(_){}
+}
+function scLink(){(window._scan||[]).filter(r=>r.st==='unlinked').forEach(r=>{const c=document.querySelector('.d_law[value="'+r.r.id+'"]');if(c)c.checked=true});alert('Ticked. Press Save to keep the links.')}
+
 
 
 /* ---------- Clause picker (per standard) ---------- */
@@ -1096,8 +1140,9 @@ function docsHtml(){
   const L=cache.docs.slice().sort((a,b)=>String(a.ref||a.title).localeCompare(String(b.ref||b.title)));
   const valid=new Set(cache.legal.map(l=>l.id)),n=d=>(d.laws||[]).filter(x=>valid.has(x)).length;
   return `<p class="muted">${isStaff()?'<button class="btn sm" onclick="openDoc()">+ Add document</button> ':''}${me.role==='owner'?'<button class="btn alt sm" onclick="preloadDocs()">Load GSSP policies</button> ':''}Link each document to the laws it cites. When the horizon scan flags a law, the documents that cite it are listed for review.</p>
-  <div class="card"><table><tr><th>Ref</th><th>Document</th><th>Type</th><th>Version</th><th>Status</th><th>Laws cited</th><th></th></tr>
-  ${L.map(d=>`<tr><td>${esc(d.ref||'')}</td><td>${esc(d.title)}</td><td>${esc(d.type||'')}</td><td>${esc(d.version||'')}</td><td><span class="pill ${d.status==='In force'?'done':'open'}">${esc(d.status||'')}</span></td><td>${n(d)||'<span class="muted">none linked</span>'}</td><td><button class="btn sm alt" onclick="openDoc('${d.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No documents yet.</td></tr>'}</table></div>`;
+  <div class="card"><b>Where we are</b> <span class="muted">(${L.length} documents)</span>${qBar('scanned for cited laws',L.length?Math.round(100*L.filter(d=>d.lastScanOn).length/L.length):0)}${qBar('with at least one law linked',L.length?Math.round(100*L.filter(d=>n(d)).length/L.length):0)}</div>
+  <div class="card"><table><tr><th>Ref</th><th>Document</th><th>Type</th><th>Version</th><th>Status</th><th>Laws cited</th><th>Last scanned</th><th></th></tr>
+  ${L.map(d=>`<tr><td>${esc(d.ref||'')}</td><td>${esc(d.title)}</td><td>${esc(d.type||'')}</td><td>${esc(d.version||'')}</td><td><span class="pill ${d.status==='In force'?'done':'open'}">${esc(d.status||'')}</span></td><td>${n(d)||'<span class="muted">none linked</span>'}</td><td>${d.lastScanOn?esc(fmt(d.lastScanOn)):'<span class="muted">never</span>'}</td><td><button class="btn sm alt" onclick="openDoc('${d.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No documents yet.</td></tr>'}</table></div>`;
 }
 async function preloadDocs(){
   let P=[];try{P=await (await fetch('iso/gssp-documents-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
@@ -1123,6 +1168,9 @@ function openDoc(id){
   <div class="row"><div><label>Owner</label><input id="d_o" value="${esc(x.owner||'')}" ${dis}></div><div><label>Issued</label><input id="d_is" type="date" value="${esc(x.issued||'')}" ${dis}></div></div>
   <label>Laws this document cites or relies on (from your register)</label>
   <div style="max-height:200px;overflow:auto;border:1px solid #ccc;padding:6px">${laws.map(l=>`<label style="display:block;font-weight:400"><input type="checkbox" class="d_law" value="${l.id}" ${sel.has(l.id)?'checked':''} ${dis}> ${esc(l.title)}</label>`).join('')||'<span class="muted">Add laws to your register first.</span>'}</div>
+  ${can?`<div class="card"><b>Scan this document for laws</b><div class="muted">Reads the file in your browser and compares it with your register and the horizon scan. The text is not stored.</div>
+  <input type="file" id="sc_file" accept=".docx,.pdf,.txt,.md,.html"><textarea id="sc_paste" placeholder="or paste the text here" style="height:60px"></textarea>
+  <p><button class="btn alt sm" onclick="scanDoc('${id||''}')">Scan</button>${x.lastScanOn?` <span class="muted">Last scanned ${esc(fmt(x.lastScanOn))} by ${esc(x.lastScanBy||'')}: ${esc(x.lastScanNote||'')}</span>`:''}</p><div id="sc_out"></div></div>`:''}
   <p><label>Files</label><span id="fl">${id?fileLinks('document',id):'<span class="muted">Save first, then upload</span>'}</span></p>
   ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('document','${id}')">Upload selected</button></p>`:''}
   <div class="row">${can?`<button class="btn" onclick="saveDoc('${id||''}')">Save</button>`:''}${can&&id?`<button class="btn alt" onclick="delDoc('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
