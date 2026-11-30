@@ -154,6 +154,7 @@ function dash(){
     <div class="kpi"><b>${open.length}</b>requests waiting for an answer</div>
     <div class="kpi"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
     <div class="kpi"><b>${toReview.length}</b>answers to review</div>
+    <div class="kpi"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
     <div class="kpi"><b>${openF.length}</b>open findings</div>
     <div class="kpi"><b>${openA.length}</b>open actions</div>
     <div class="kpi"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
@@ -571,12 +572,21 @@ function qAssess(it){
   const n=filesFor('auditset',it.fid).length;
   return(it.ev&&!n)?'Evidence missing':'Conforming';
 }
+function qStats(S){
+  let t=0,a=0,c=0,e=0,ne=0;
+  S.forEach(s=>s.items.forEach(it=>{if(it.answer==='Not applicable')return;t++;const f=s.id+'~'+it.qid;if(it.answer){a++;const r=it.final||qAssess(Object.assign({},it,{fid:f}));if(r==='Conforming')c++}
+    if(it.ev){ne++;if(filesFor('auditset',f).length)e++}}));
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  return{t,a,c,ansP:p(a,t),conP:p(c,t),evP:p(e,ne)};
+}
+function qBar(label,v){return `<div style="margin:4px 0"><b>${v}%</b> ${label}<div style="background:#ddd;height:8px;border-radius:4px"><div style="background:#222;height:8px;width:${v}%;border-radius:4px"></div></div></div>`}
+function qStrip(S){const x=qStats(S);return `<div class="card"><b>Where we are</b> <span class="muted">(${x.a} of ${x.t} applicable questions answered)</span>${qBar('answered',x.ansP)}${qBar('conforming (answered and evidenced)',x.conP)}${qBar('of evidence-expected questions have a file attached',x.evP)}</div>`}
 const qSets=()=>mine(cache.sets||[]);
 function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}
-  <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>Due</th><th>Status</th><th></th></tr>
-  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No question sets yet.</td></tr>'}</table></div>`;
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}
+  <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>%</th><th>Due</th><th>Status</th><th></th></tr>
+  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`;
 }
 function newSet(){
   openDlg(`<h3>New audit question set</h3>
@@ -608,7 +618,7 @@ function openSet(id){
   const canAns=mineD&&s.status!=='Assessed'&&(s.mode.startsWith('Remote')||isStaff());
   const staff=isStaff();
   openDlg(`<h3>${esc(s.ref)} · ${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</h3>
-  <p class="muted">${esc(s.mode)} · due ${esc(s.due?ukd(s.due):'not set')} · ${esc(s.status)}</p>
+  <p class="muted">${esc(s.mode)} · due ${esc(s.due?ukd(s.due):'not set')} · ${esc(s.status)}</p>${qStrip([s])}
   <div style="max-height:62vh;overflow:auto">${s.items.map((it,i)=>{const fid=id+'~'+it.qid;it.fid=fid;const res=qAssess(it);
    return `<div class="card" style="margin:6px 0"><b>${esc(it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
    <div class="row"><div><label>Answer</label><select id="qa_${i}" ${canAns?'':'disabled'} onchange="qLive(${i})"><option value=""></option>${QANS.map(x=>`<option ${it.answer===x?'selected':''}>${x}</option>`).join('')}</select></div>
