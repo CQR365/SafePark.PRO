@@ -158,6 +158,7 @@ function dash(){
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${chkData().filter(x=>x.state==='Checked').length} / ${cache.depts.length}</b>departments checked in the last 30 days</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${svStats().avg?svStats().avg+' / 5':'-'}</b>client satisfaction (${svStats().got} questionnaires returned)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('find')"><b>${openF.length}</b>open findings</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b>${openA.length}</b>open actions</div>
@@ -618,10 +619,26 @@ const BRIEFS={
  'Worker consultation and participation':{who:'dept',what:'How workers are consulted and involved in health and safety.',need:'Show how your people raise concerns and are consulted, with recent records.',ready:['Toolbox talk or safety meeting records','How concerns are reported and answered','Safety observations']}};
 const briefFor=t=>BRIEFS[t||'']||BRIEFS[''];
 const briefTxt=b=>'What this is: '+b.what+'\nWhat we need from you: '+b.need+'\nPlease have ready: '+b.ready.join('; ')+'.';
+/* ---------- Monthly checks: which departments have answered a question set in the last 30 days ---------- */
+function chkData(){
+  const cut=Date.now()/1000-30*86400,S=cache.sets||[];
+  return cache.depts.map(d=>{
+    const mine=S.filter(x=>x.dept===d.name),
+      done=mine.filter(x=>(x.status==='Answered'||x.status==='Assessed')&&((x.answeredAt&&x.answeredAt.seconds)||0)>=cut),
+      wait=mine.filter(x=>x.status==='Sent'&&((x.createdAt&&x.createdAt.seconds)||0)>=cut),
+      last=mine.map(x=>(x.answeredAt&&x.answeredAt.seconds)||0).sort((a,b)=>b-a)[0]||0;
+    return{name:d.name,state:done.length?'Checked':wait.length?'Waiting for answers':'Not checked',last};
+  }).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function chkStrip(){
+  const D=chkData(),n=D.filter(x=>x.state==='Checked').length;
+  return `<div class="card"><b>Checks in the last 30 days</b> <span class="muted">(${n} of ${D.length} departments have answered a question set)</span>${qBar('of departments checked',D.length?Math.round(100*n/D.length):0)}
+  <table><tr><th>Department</th><th>This month</th><th>Last answered</th></tr>${D.map(x=>`<tr><td>${esc(x.name)}</td><td><span class="pill ${x.state==='Checked'?'done':'open'}">${x.state}</span></td><td>${x.last?esc(ukd(new Date(x.last*1000).toISOString().slice(0,10))):'<span class="muted">never</span>'}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Add departments in Setup first.</td></tr>'}</table></div>`;
+}
 const qSets=()=>mine(cache.sets||[]);
 function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}${chkStrip()}
   <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>%</th><th>Due</th><th>Status</th><th></th></tr>
   ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`+svHtml();
 }
