@@ -134,11 +134,11 @@ async function load(){
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['meet','Meetings'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['meet','Meetings'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon'],['cb','CB view']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,cb:renderCb,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -824,6 +824,51 @@ async function saveCtx(id){
   const doc={orgId,kind:$('x_kind').value,status:$('x_st').value,reviewedOn:$('x_rev').value,title:t,category:$('x_cat').value,link:$('x_link').value.trim(),needs:$('x_needs').value.trim(),obligation:$('x_obl').value.trim(),standards:[...document.querySelectorAll('.x_std:checked')].map(s=>s.value),updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.ctx).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.ctx).add(doc)}
   log('context saved',t);closeDlg();await load();certTab='ctx';go('cert');
+}
+
+/* ---------- CB view: read-only summary for the certification body, one standard at a time ---------- */
+let cbStd='ISO 9001';
+function cbData(std){
+  const today=new Date().toISOString().slice(0,10),has=x=>!x.standards||!x.standards.length||x.standards.includes(std);
+  const sc=cache.scope.find(x=>x.id===sid(std))||{};
+  const obj=cache.objectives.filter(o=>o.standard===std);
+  const aud=cache.audits.filter(a=>(a.standards||[]).includes(std)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const mr=(cache.meets||[]).filter(m=>m.status==='Held'&&m.type==='Management review'&&(m.standards||[]).includes(std)).sort((a,b)=>b.date.localeCompare(a.date));
+  const F=cache.findings.filter(f=>f.standard===std),openF=F.filter(f=>f.status!=='Closed');
+  const act=cache.actions.filter(a=>F.some(f=>f.id===a.findingId)),lateA=act.filter(a=>a.status!=='Closed'&&a.due&&a.due<today);
+  const lg=cache.legal.filter(l=>(l.standards||[]).includes(std)||!(l.standards||[]).length);
+  const ctx=(cache.ctx||[]).filter(x=>x.status!=='Closed'&&has(x));
+  const sets=(cache.sets||[]).filter(s=>s.items.some(i=>i.std===std));
+  return{sc,obj,aud,mr,F,openF,act,lateA,lg,ctx,sets,today};
+}
+function cbApproval(subject){
+  const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
+  if(!last)return '<span class="pill open">not yet agreed by top management</span>';
+  if(last.hash!==aHash(aText(subject)))return '<span class="pill bad">edited since last agreement</span>';
+  return last.status==='Approved'?'<span class="pill done">agreed by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn))+'</span>':'<span class="pill open">'+esc(last.status.toLowerCase())+'</span>';
+}
+async function renderCb(){
+  await loadHorizon();
+  const d=cbData(cbStd),p=(x,y)=>y?Math.round(100*x/y):0,lgT=d.lg.filter(l=>l.evaluation!=='Not applicable');
+  const lgE=lgT.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length,lgOk=lgT.filter(l=>l.evaluation==='Compliant').length;
+  const hz=HZLOG.slice().sort((a,b)=>String(b.reviewedOn).localeCompare(String(a.reviewedOn)));
+  const sec=(t,tab,body)=>`<div class="card"><h3 style="margin-top:0">${t} <button class="btn sm alt" onclick="${tab}">Open evidence</button></h3>${body}</div>`;
+  const qs=qStats(d.sets);
+  $('main').innerHTML=`<p>${STANDARDS.map(s=>`<button class="btn ${cbStd===s?'':'alt'}" onclick="cbStd='${s}';renderCb()">${s}</button> `).join('')}<button class="btn alt" onclick="printCb()">Print summary</button></p>
+  <div class="msg">Read-only summary of the ${esc(cbStd)} management system as at ${esc(ukd(d.today))}. Every section opens the underlying records and files.</div>
+  ${sec('Scope (clause 4.3)',"certTab='scope';go('cert')",`<p>${esc(d.sc.statement||'No scope statement recorded.')}</p><p class="muted">Sites: ${esc(d.sc.sites||'-')} · Exclusions: ${esc(d.sc.exclusions||'none')}</p><p>Scope: ${cbApproval('scope')}</p>`)}
+  ${sec('Context and interested parties (4.1, 4.2)',"certTab='ctx';go('cert')",`<p>${d.ctx.filter(x=>x.kind==='Issue').length} issues and ${d.ctx.filter(x=>x.kind!=='Issue').length} interested parties recorded; ${p(d.ctx.filter(x=>!cxOverdue(x)).length,d.ctx.length)}% reviewed in the last 12 months. ${cbApproval('context')}</p>`)}
+  ${sec('Business objectives and KPIs (6.2, 9.1)',"certTab='obj';go('cert')",`<p>Objectives: ${cbApproval('objectives')}</p><table><tr><th>Objective</th><th>Owner</th><th>Status</th><th>KPIs (latest / target)</th></tr>${d.obj.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(o.status)}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: ${st.l?esc(st.l.value)+esc(k.unit||''):'-'} / ${esc(k.target)}${esc(k.unit||'')} (${st.txt})</div>`}).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">None recorded.</td></tr>'}</table>`)}
+  ${sec('Internal audit and certification audits (9.2)',"certTab='audits';go('cert')",`<table><tr><th>Date</th><th>Stage</th><th>Department</th><th>Status</th><th>Decision</th></tr>${d.aud.slice(0,8).map(a=>`<tr><td>${esc(ukd(a.date))}</td><td>${esc(a.stage)}</td><td>${esc(a.dept||'Whole system')}</td><td>${esc(a.status)}</td><td>${esc(a.decision||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No audits recorded.</td></tr>'}</table>`)}
+  ${sec('Audit questions answered (remote and in person)',"go('sets')",`<p>${qs.a} of ${qs.t} applicable questions answered (${qs.ansP}%); ${qs.conP}% conforming; ${qs.evP}% of evidence-expected questions have a file attached.</p>`)}
+  ${sec('Management review and meetings (9.3)',"go('meet')",`<p>${d.mr.length?'Last management review '+esc(ukd(d.mr[0].date))+(d.mr[0].topMgmt?' with top management present':'')+'. '+d.mr.length+' held in total.':'<span class="pill bad">No management review recorded.</span>'}</p>`)}
+  ${sec('Legal and other requirements (6.1.3, 9.1.2)',"legalTab='register';go('legal')",`<p>${lgT.length} applicable laws: ${p(lgE,lgT.length)}% evaluated, ${p(lgOk,lgT.length)}% compliant. Latest horizon scan: ${esc(HZ&&HZ.scannedAt?ukd(String(HZ.scannedAt).slice(0,10)):'none')}. ${hz.length} horizon reviews logged${hz[0]?', latest '+esc(ukd(hz[0].reviewedOn))+': '+esc(hz[0].outcome):''}.</p>`)}
+  ${sec('Nonconformities, findings and actions (10.2)',"go('find')",`<p>${d.F.length} findings raised, ${d.openF.length} open (${d.openF.filter(f=>f.type==='Major NC').length} major, ${d.openF.filter(f=>f.type==='Minor NC').length} minor). ${d.act.length} actions, ${d.lateA.length} overdue.</p>`)}`;
+}
+function printCb(){
+  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId;
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(cbStd)} summary</title><style>body{font:12px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}h3{font-size:14px;margin:14px 0 4px;border-bottom:1px solid #000}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:4px;text-align:left;vertical-align:top}button,.msg{display:none}.pill{border:1px solid #000;padding:0 4px}</style></head><body><h1>${esc(cbStd)} management system summary</h1><div>${esc(org)} · ${esc(ukd(new Date().toISOString().slice(0,10)))}</div>${$('main').innerHTML.replace(/<button[^>]*>.*?<\/button>/g,'')}<script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
 }
 
 
