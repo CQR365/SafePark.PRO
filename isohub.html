@@ -79,7 +79,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept'|'director'(top management: approves objectives and scope, read-only otherwise), departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context',vessels:'iso_vessels'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context',vessels:'iso_vessels',surveys:'iso_surveys'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
@@ -87,7 +87,7 @@ const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}<
 function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
 const MAX_MB=25;
 let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[],vessels:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[],vessels:[],surveys:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -128,8 +128,8 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
@@ -158,6 +158,7 @@ function dash(){
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${svStats().avg?svStats().avg+' / 5':'-'}</b>client satisfaction (${svStats().got} questionnaires returned)</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('find')"><b>${openF.length}</b>open findings</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b>${openA.length}</b>open actions</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
@@ -599,7 +600,7 @@ function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}
   <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>%</th><th>Due</th><th>Status</th><th></th></tr>
-  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`;
+  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`+svHtml();
 }
 function newSet(){
   openDlg(`<h3>New audit question set</h3>
@@ -876,6 +877,7 @@ async function renderCb(){
   ${sec('Business objectives and KPIs (6.2, 9.1)',"certTab='obj';go('cert')",`<p>Objectives: ${cbApproval('objectives')}</p><table><tr><th>Objective</th><th>Owner</th><th>Status</th><th>KPIs (latest / target)</th></tr>${d.obj.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(o.status)}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: ${st.l?esc(st.l.value)+esc(k.unit||''):'-'} / ${esc(k.target)}${esc(k.unit||'')} (${st.txt})</div>`}).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">None recorded.</td></tr>'}</table>`)}
   ${sec('Internal audit and certification audits (9.2)',"certTab='audits';go('cert')",`<table><tr><th>Date</th><th>Stage</th><th>Department</th><th>Status</th><th>Decision</th></tr>${d.aud.slice(0,8).map(a=>`<tr><td>${esc(ukd(a.date))}</td><td>${esc(a.stage)}</td><td>${esc(a.dept||'Whole system')}</td><td>${esc(a.status)}</td><td>${esc(a.decision||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No audits recorded.</td></tr>'}</table>`)}
   ${sec('Audit questions answered (remote and in person)',"go('sets')",`<p>${qs.a} of ${qs.t} applicable questions answered (${qs.ansP}%); ${qs.conP}% conforming; ${qs.evP}% of evidence-expected questions have a file attached.</p>`)}
+  ${cbStd==='ISO 9001'?sec('Customer satisfaction (9.1.2)',"go('sets')",`<p>${svStats().got} of ${svStats().sent} client questionnaires returned; average rating ${svStats().avg||'n/a'} out of 5; ${svStats().hiP}% of ratings are 4 or 5.</p>`):''}
   ${sec('Management review and meetings (9.3)',"go('meet')",`<p>${d.mr.length?'Last management review '+esc(ukd(d.mr[0].date))+(d.mr[0].topMgmt?' with top management present':'')+'. '+d.mr.length+' held in total.':'<span class="pill bad">No management review recorded.</span>'}</p>`)}
   ${sec('Legal and other requirements (6.1.3, 9.1.2)',"legalTab='register';go('legal')",`<p>${lgT.length} applicable laws: ${p(lgE,lgT.length)}% evaluated, ${p(lgOk,lgT.length)}% compliant. Latest horizon scan: ${esc(HZ&&HZ.scannedAt?ukd(String(HZ.scannedAt).slice(0,10)):'none')}. ${hz.length} horizon reviews logged${hz[0]?', latest '+esc(ukd(hz[0].reviewedOn))+': '+esc(hz[0].outcome):''}.</p>`)}
   ${sec('Nonconformities, findings and actions (10.2)',"go('find')",`<p>${d.F.length} findings raised, ${d.openF.length} open (${d.openF.filter(f=>f.type==='Major NC').length} major, ${d.openF.filter(f=>f.type==='Minor NC').length} minor). ${d.act.length} actions, ${d.lateA.length} overdue.</p>`)}`;
@@ -929,6 +931,68 @@ async function scanDoc(id){
   if(id&&isStaff())try{await db.collection(C.docs).doc(id).update({lastScanOn:ts(),lastScanBy:me.name||me.email,lastScanNote:cited.length+' laws found; '+unl.length+' not linked; '+nor.length+' not in register; '+unk.length+' not in library'});log('document scanned',id)}catch(_){}
 }
 function scLink(){(window._scan||[]).filter(r=>r.st==='unlinked').forEach(r=>{const c=document.querySelector('.d_law[value="'+r.r.id+'"]');if(c)c.checked=true});alert('Ticked. Press Save to keep the links.')}
+
+/* ---------- Client questionnaires: emailed link, no login; scores feed customer satisfaction (9.1.2) ---------- */
+const SVQ=[
+ {t:'Overall, how satisfied are you with the service we provided?',k:'rating',d:1},
+ {t:'How satisfied are you with the quality of the work delivered?',k:'rating',d:1},
+ {t:'How satisfied are you with our communication and responsiveness?',k:'rating',d:1},
+ {t:'Did we deliver on time and as agreed?',k:'rating',d:1},
+ {t:'How satisfied are you with the health and safety performance of our people?',k:'rating',d:1},
+ {t:'How satisfied are you with our care for the environment?',k:'rating',d:0},
+ {t:'Would you use us again?',k:'choice',d:1},
+ {t:'What did we do well?',k:'text',d:1},
+ {t:'What could we do better?',k:'text',d:1},
+ {t:'Is there any concern or complaint you would like us to know about?',k:'text',d:1}];
+const svList=()=>cache.surveys||[];
+function svStats(){
+  const A=svList().filter(s=>s.status==='Answered'||s.status==='Reviewed');let sum=0,n=0,hi=0;
+  A.forEach(s=>s.items.forEach(i=>{if(i.type==='rating'&&!isNaN(+i.answer)&&i.answer!==''){sum+=+i.answer;n++;if(+i.answer>=4)hi++}}));
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  return{sent:svList().length,got:A.length,rate:p(A.length,svList().length),avg:n?(sum/n).toFixed(1):'',hiP:p(hi,n),n};
+}
+function svHtml(){
+  const S=svList().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)),x=svStats();
+  return `<h3>Client questionnaires</h3>${isStaff()?'<p><button class="btn" onclick="newSurvey()">+ New client questionnaire</button></p>':''}
+  <div class="card"><b>Customer satisfaction: where we are</b> <span class="muted">(${x.got} of ${x.sent} questionnaires returned)</span>${qBar('returned',x.rate)}${qBar('of ratings are 4 or 5 out of 5',x.hiP)}${x.avg?`<div>Average rating <b>${x.avg} / 5</b></div>`:''}</div>
+  <div class="card"><table><tr><th>Ref</th><th>Client</th><th>Project or vessel</th><th>Sent to</th><th>Due</th><th>Status</th><th></th></tr>
+  ${S.map(s=>`<tr><td>${esc(s.ref)}</td><td>${esc(s.clientName||'')}</td><td>${esc([s.project,s.vessel].filter(Boolean).join(' · '))}</td><td>${esc(s.sentTo||'not sent')}</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Sent'?'open':'done'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSurvey('${s.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No client questionnaires yet.</td></tr>'}</table></div>`;
+}
+function newSurvey(){
+  openDlg(`<h3>New client questionnaire</h3>
+  <div class="row"><div><label>Client</label><input id="sv_c"></div><div><label>Project or contract</label><input id="sv_p"></div><div><label>Vessel (optional)</label><select id="sv_v">${vesselOptions()}</select></div><div><label>Reply by</label><input id="sv_due" type="date"></div></div>
+  <label>Title shown to the client</label><input id="sv_t" value="Client feedback questionnaire">
+  <label>Questions (untick any you do not want)</label><div style="border:1px solid #ccc;padding:6px">${SVQ.map((q,i)=>`<label style="display:block;font-weight:400"><input type="checkbox" class="sv_q" value="${i}" ${q.d?'checked':''} style="width:auto"> ${esc(q.t)} <span class="muted">(${q.k==='rating'?'rating 1 to 5':q.k==='choice'?'yes, probably, no':'comment'})</span></label>`).join('')}</div>
+  <label>Extra questions of your own (one per line, answered as comments)</label><textarea id="sv_x"></textarea>
+  <p><button class="btn" onclick="saveSurveyDoc()">Create</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveSurveyDoc(){
+  const sel=[...document.querySelectorAll('.sv_q:checked')].map(x=>SVQ[+x.value]),ex=$('sv_x').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!$('sv_c').value.trim())return alert('Enter the client name.');if(!sel.length&&!ex.length)return alert('Choose at least one question.');
+  const items=sel.map(q=>({text:q.t,type:q.k,answer:''})).concat(ex.map(t=>({text:t,type:'text',answer:''}))).map((q,i)=>Object.assign({qid:'s'+(i+1)},q));
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('CS'),title:$('sv_t').value.trim()||'Client feedback questionnaire',clientName:$('sv_c').value.trim(),project:$('sv_p').value.trim(),vessel:$('sv_v').value,due:$('sv_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const d=await db.collection('iso_surveys').add(doc);log('client questionnaire created',doc.ref);closeDlg();await load();go('sets');openSurvey(d.id);
+}
+const svLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?c='+id;
+function openSurvey(id){
+  const s=svList().find(x=>x.id===id);if(!s)return;window._sv=s;
+  const rat=s.items.filter(i=>i.type==='rating'&&i.answer!==''&&!isNaN(+i.answer));
+  openDlg(`<h3>${esc(s.ref)} · ${esc(s.clientName||'')}</h3><p class="muted">${esc([s.project,s.vessel].filter(Boolean).join(' · '))} · ${esc(s.status)}${s.respondentName?' · answered by '+esc(s.respondentName)+(s.respondentRole?' ('+esc(s.respondentRole)+')':''):''}</p>
+  ${isStaff()&&s.status==='Sent'?`<div class="card"><b>Send to the client</b><div class="muted">${s.sentTo?'Last sent to '+esc(s.sentTo)+' on '+esc(fmt(s.sentOn)):'Not sent yet.'} No login is needed.</div>
+  <div class="row"><div><label>Email address</label><input id="se_to" value="${esc(s.sentTo||'')}"></div><div><label>Contact name</label><input id="se_nm" value="${esc(s.contactName||'')}"></div></div>
+  <p><button class="btn" onclick="emailSurvey('${id}')">Open email to send</button> <button class="btn alt" onclick="navigator.clipboard?navigator.clipboard.writeText(svLink('${id}')).then(()=>alert('Link copied.')):prompt('Copy this link',svLink('${id}'))">Copy link</button></p></div>`:''}
+  ${s.items.map((it,i)=>`<div class="card" style="margin:6px 0"><b>${esc(it.text)}</b><div>${it.answer===''?'<span class="muted">No answer yet</span>':esc(it.answer)}${it.type==='rating'&&it.answer!==''&&!isNaN(+it.answer)&&+it.answer<=2&&isStaff()?` <button class="btn sm alt" onclick="raiseSurvey(${i})">Raise finding</button>`:''}</div></div>`).join('')}
+  ${rat.length?`<p><b>Average of this response: ${(rat.reduce((a,i)=>a+ +i.answer,0)/rat.length).toFixed(1)} / 5</b></p>`:''}
+  <div class="row">${isStaff()&&s.status==='Answered'?`<button class="btn" onclick="reviewSurvey('${id}')">Mark as reviewed</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function emailSurvey(id){
+  const s=window._sv,to=$('se_to').value.trim(),nm=$('se_nm').value.trim();if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Dear '+nm+',\n\n':'Hello,\n\n')+'Thank you for working with '+((orgs[orgId]&&orgs[orgId].name)||'us')+(s.project?' on '+s.project:'')+'. We would value a few minutes of your feedback'+(s.due?' by '+ukd(s.due):'')+'.\n\nYou can answer here, no login needed:\n'+svLink(id)+'\n\nThank you,\n'+(me.name||'');
+  await db.collection('iso_surveys').doc(id).update({sentTo:to,contactName:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Your feedback on our service: '+(s.project||s.clientName||''))+'&body='+encodeURIComponent(body);
+}
+function raiseSurvey(i){const s=window._sv,it=s.items[i];closeDlg();newFinding({id:'',standard:'ISO 9001',clause:'9.1.2',dept:'',vessel:s.vessel||'',ref:s.ref,response:'Client '+(s.clientName||'')+' rated "'+it.text+'" '+it.answer+' out of 5.'})}
+async function reviewSurvey(id){await db.collection('iso_surveys').doc(id).update({status:'Reviewed',reviewedBy:me.uid,reviewedAt:ts()});log('client questionnaire reviewed',id);closeDlg();await load();go('sets')}
 
 
 

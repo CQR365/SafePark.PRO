@@ -48,7 +48,8 @@ const ukd=d=>{if(!d)return'';const[y,m,dd]=String(d).slice(0,10).split('-');retu
 function boot(){
   if(!window.firebaseInitialized||!window.firebaseDb){setTimeout(boot,150);return}
   db=window.firebaseDb;storage=firebase.storage();
-  SID=new URLSearchParams(location.search).get('s');
+  const qp=new URLSearchParams(location.search);SID=qp.get('s');
+  if(qp.get('c'))return bootSurvey(qp.get('c'));
   if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
   db.collection('iso_auditsets').doc(SID).get().then(d=>{
     if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
@@ -90,6 +91,36 @@ async function save(submit){
   const upd={items:S.items,answeredByName:nm};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
   $('sv').textContent='Saving…';
   try{await db.collection('iso_auditsets').doc(SID).update(upd);if(submit){S.status='Answered';S.answeredByName=nm;draw();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can close this page and return to the same link later.'}
+  catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
+}
+/* ----- client questionnaire (?c=ID) ----- */
+let SV=null,CID=null;
+function bootSurvey(id){
+  CID=id;db.collection('iso_surveys').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This questionnaire could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    SV=d.data();drawSurvey();
+  }).catch(()=>msg('Could not open the questionnaire. Check your connection and try again.'));
+}
+function drawSurvey(){
+  $('ttl').textContent=(SV.orgName||'Client')+' · client feedback';
+  const L=SV.status!=='Sent';
+  $('main').innerHTML=`<div class="card"><b>${esc(SV.title||'Client feedback questionnaire')}</b>${SV.project?'<div class="muted">'+esc(SV.project)+'</div>':''}
+  <div class="muted">${SV.clientName?'Prepared for '+esc(SV.clientName)+'. ':''}Thank you for taking a few minutes. Your answers help us improve. ${SV.due?'Please reply by '+esc(ukd(SV.due))+'.':''}</div></div>
+  ${L?'<div class="msg ok">Thank you. Your feedback has been received'+(SV.respondentName?' from '+esc(SV.respondentName):'')+'.</div>':''}
+  ${SV.items.map((it,i)=>`<div class="card"><b>${esc(it.text)}</b>
+   ${it.type==='rating'?`<div class="muted">1 = very dissatisfied, 5 = very satisfied</div><div class="ans" style="grid-template-columns:repeat(3,1fr)">${[1,2,3,4,5,'N/A'].map(v=>`<label class="${String(it.answer)===String(v)?'on':''}"><input type="radio" name="s${i}" value="${v}" ${String(it.answer)===String(v)?'checked':''} ${L?'disabled':''} onchange="pickS(${i},this.value)"><span>${v}</span></label>`).join('')}</div>`
+   :it.type==='choice'?`<div class="ans" style="grid-template-columns:repeat(3,1fr)">${['Yes','Probably','No'].map(v=>`<label class="${it.answer===v?'on':''}"><input type="radio" name="s${i}" value="${v}" ${it.answer===v?'checked':''} ${L?'disabled':''} onchange="pickS(${i},this.value)"><span>${v}</span></label>`).join('')}</div>`
+   :`<textarea ${L?'disabled':''} oninput="SV.items[${i}].answer=this.value">${esc(it.answer||'')}</textarea>`}</div>`).join('')}
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="sn" value="${esc(SV.respondentName||SV.contactName||'')}"><label>Your role or company (optional)</label><input type="text" id="sr" value="${esc(SV.respondentRole||'')}">
+  <button class="btn alt" onclick="saveSurvey(false)">Save and finish later</button><button class="btn" onclick="saveSurvey(true)">Send feedback</button><div id="sv" class="muted"></div></div>`}`;
+}
+function pickS(i,v){SV.items[i].answer=v;document.querySelectorAll('input[name=s'+i+']').forEach(r=>r.parentNode.classList.toggle('on',r.checked))}
+async function saveSurvey(submit){
+  const nm=$('sn').value.trim();
+  if(submit){if(!nm)return alert('Please enter your name.');if(SV.items.some(i=>i.type!=='text'&&!i.answer))return alert('Please answer the rating and yes or no questions. Comments are optional.')}
+  const upd={items:SV.items,respondentName:nm,respondentRole:$('sr').value.trim()};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('sv').textContent='Saving…';
+  try{await db.collection('iso_surveys').doc(CID).update(upd);if(submit){SV.status='Answered';SV.respondentName=nm;drawSurvey();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can return to the same link later.'}
   catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
 }
 boot();
