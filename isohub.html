@@ -40,6 +40,7 @@ th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
 .kpi b{font-size:26px;display:block}
+.kpi.link{cursor:pointer}.kpi.link:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .muted{color:var(--mute);font-size:13px}
 .hide{display:none}
 .msg{padding:10px 12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
@@ -151,15 +152,15 @@ function dash(){
   const openA=A.filter(a=>a.status!=='Closed');
   const late=openA.filter(a=>a.due&&a.due<today);
   $('main').innerHTML=`<div class="kpis">
-    <div class="kpi"><b>${open.length}</b>requests waiting for an answer</div>
-    <div class="kpi"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
-    <div class="kpi"><b>${toReview.length}</b>answers to review</div>
-    <div class="kpi"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
-    <div class="kpi"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
-    <div class="kpi"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
-    <div class="kpi"><b>${openF.length}</b>open findings</div>
-    <div class="kpi"><b>${openA.length}</b>open actions</div>
-    <div class="kpi"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${open.length}</b>requests waiting for an answer</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${toReview.length}</b>answers to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('find')"><b>${openF.length}</b>open findings</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b>${openA.length}</b>open actions</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
     <div class="card"><b>${esc(orgs[orgId]?.name||orgId)}</b><div class="muted">Request → answer with evidence → review → finding → corrective action → closure. Use the tabs above.</div></div>`;
 }
 
