@@ -78,11 +78,11 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const MAX_MB=25;
-let certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
+let HZ=null,HZACK={},hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
 let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[]};
 
 const $=id=>document.getElementById(id);
@@ -116,7 +116,7 @@ async function onUser(u){
   $('loginView').classList.add('hide');$('appView').classList.remove('hide');
   for(const id of me.orgIds){try{const o=await db.collection(C.orgs).doc(id).get();orgs[id]=o.exists?o.data():{name:id}}catch(_){orgs[id]={name:id}}}
   const sel=$('orgSel');sel.innerHTML=me.orgIds.map(id=>`<option value="${esc(id)}">${esc(orgs[id].name||id)}</option>`).join('');
-  sel.classList.toggle('hide',me.orgIds.length<2);sel.onchange=()=>{orgId=sel.value;load()};
+  sel.classList.toggle('hide',me.orgIds.length<2);sel.onchange=()=>{orgId=sel.value;HZ=null;load()};
   orgId=me.orgIds[0];load();
 }
 function showFatal(t){$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('loginMsg').innerHTML='<div class="msg">'+t+'</div>'}
@@ -131,11 +131,11 @@ async function load(){
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,hz:renderHorizon,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -329,7 +329,7 @@ function legalRegisterHtml(){
   const L=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(b.title));
   const today=new Date().toISOString().slice(0,10);
   return `<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
-  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
+  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}${hzFlag(l.title)}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
   <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
 }
 function libFiltered(lib){
@@ -493,6 +493,50 @@ async function saveAudit(id){
   const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.audits).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.audits).add(doc)}
   log('audit saved',doc.stage);closeDlg();await load();certTab='audits';go('cert');
+}
+
+/* ---------- Horizon scan feed (iso_horizon/latest, written weekly by scripts/iso-horizon-sync.mjs) ---------- */
+const HZSTAT=['Action required','Update available','Monitor','Current','Superseded','Not checked'];
+const hzNorm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+function hzMatches(title){
+  if(!HZ)return[];const n=hzNorm(title);if(!n)return[];
+  return (HZ.items||[]).filter(i=>{const m=hzNorm(i.name);return m&&(n.includes(m)||m.includes(n))});
+}
+function hzOpen(i){const a=HZACK[hzNorm(i.name)];return (i.status==='Action required'||i.status==='Update available')&&!(a&&a.scanned===HZ.scannedAt)}
+function hzFlag(title){
+  const m=hzMatches(title).filter(hzOpen);
+  return m.length?` <span class="pill bad" title="${esc(m.map(x=>x.name+': '+x.status).join('; '))}">update flagged</span>`:'';
+}
+async function loadHorizon(){
+  if(HZ)return;
+  try{const d=await db.collection(C.horizon).doc('latest').get();HZ=d.exists?d.data():{items:[],discoveries:[],scannedAt:'',summary:'No scan has been synced yet.'}}
+  catch(e){HZ={items:[],discoveries:[],scannedAt:'',summary:'Could not read the horizon feed ('+(e.code||e.message)+').'}}
+  try{const a=await db.collection(C.hzack).doc(orgId).get();HZACK=a.exists?(a.data().items||{}):{}}catch(_){HZACK={}}
+}
+async function renderHorizon(){
+  await loadHorizon();
+  const items=(HZ.items||[]).filter(i=>!hzf||i.status===hzf).slice().sort((a,b)=>HZSTAT.indexOf(a.status)-HZSTAT.indexOf(b.status)||a.name.localeCompare(b.name));
+  const disc=HZ.discoveries||[];
+  const age=HZ.scannedAt?Math.floor((Date.now()-new Date(HZ.scannedAt))/864e5):null;
+  const cnt=s=>(HZ.items||[]).filter(i=>i.status===s).length;
+  $('main').innerHTML=`<div class="card"><b>Horizon scan</b> <span class="muted">${HZ.scannedAt?'scanned '+esc(fmt(HZ.scannedAt))+(age>21?' — <b style="color:var(--bad)">over 21 days old, the weekly scan may have stopped</b>':''):''}</span>
+  <div class="muted">${esc(HZ.summary||'')}</div>
+  <div class="row" style="margin-top:8px"><div><label>Show</label><select onchange="hzf=this.value;renderHorizon()"><option value="">All (${(HZ.items||[]).length})</option>${HZSTAT.filter(s=>cnt(s)).map(s=>`<option ${hzf===s?'selected':''} value="${s}">${s} (${cnt(s)})</option>`).join('')}</select></div></div></div>
+  <div class="card"><table><tr><th>Item</th><th>Status</th><th>What changed</th><th>Your register</th><th></th></tr>
+  ${items.map(i=>{const k=hzNorm(i.name),a=HZACK[k],m=(cache.legal||[]).filter(l=>{const t=hzNorm(l.title);return t&&k&&(t.includes(k)||k.includes(t))}),open=hzOpen(i);
+   return `<tr><td><b>${esc(i.name)}</b><div class="muted">${esc(i.group||'')}</div></td>
+   <td><span class="pill ${i.status==='Action required'?'bad':i.status==='Update available'?'open':i.status==='Current'?'done':''}">${esc(i.status)}</span></td>
+   <td>${esc(i.finding||'')}<div>${i.sourceUrl?`<a href="${esc(i.sourceUrl)}" target="_blank" rel="noopener">source</a> `:''}${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">official page</a>`:''}</div></td>
+   <td>${m.length?m.map(l=>`<a href="#" onclick="go('legal');setTimeout(()=>openLegal('${l.id}'),50);return false">${esc(l.title)}</a>`).join('<br>'):'<span class="muted">not in your register</span>'}</td>
+   <td>${a&&a.scanned===HZ.scannedAt?`<span class="pill done">Reviewed ${esc(fmt(a.at))}</span>`:(isStaff()&&(i.status==='Action required'||i.status==='Update available')?`<button class="btn sm alt" onclick="hzReview(${(HZ.items||[]).indexOf(i)})">Mark reviewed</button>`:'')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">No items.</td></tr>'}</table></div>
+  ${disc.length?`<div class="card"><b>Newly discovered (not on the watchlist yet)</b><table><tr><th>Item</th><th>Status</th><th>Why it matters</th></tr>${disc.map(d=>`<tr><td>${d.url?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:esc(d.name)}</td><td>${esc(d.status||'')}</td><td>${esc(d.finding||'')}</td></tr>`).join('')}</table></div>`:''}`;
+}
+async function hzReview(idx){
+  const name=(HZ.items||[])[idx].name;
+  const note=prompt('Reviewed — note any action taken (optional):');if(note===null)return;
+  const k=hzNorm(name);const rec={at:new Date().toISOString(),by:me.uid,byName:me.name||me.email,note:note.trim(),scanned:HZ.scannedAt};
+  await db.collection(C.hzack).doc(orgId).set({orgId,items:{[k]:rec}},{merge:true});
+  HZACK[k]=rec;log('horizon item reviewed',name);renderHorizon();
 }
 
 /* ---------- Setup (departments) ---------- */

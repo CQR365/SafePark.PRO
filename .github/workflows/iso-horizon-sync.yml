@@ -1,0 +1,24 @@
+name: ISOhub Horizon Sync
+
+# Copies the weekly horizon scan into the shared ISOhub feed (iso_horizon/latest).
+# Runs after the existing "Weekly Horizon & Alerts Scan" finishes, and can be run by hand.
+on:
+  workflow_run:
+    workflows: ["Weekly Horizon & Alerts Scan"]
+    types: [completed]
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm init -y >/dev/null 2>&1 && npm install firebase-admin@12 >/dev/null 2>&1
+      - name: Sync horizon feed
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/iso-horizon-sync.mjs

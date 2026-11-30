@@ -27,8 +27,9 @@ Last updated: 30 Nov 2026
 | 9 | `iso_actions/{id}` (orgId, findingId) | Corrective actions with cause, owner, due, closure evidence | members of the org (dept: own) | admin; owner updates progress | BUILT (isohub.html v0.1) |
 | 10 | `iso_legal_library/{id}` | Shared catalogue of laws and frameworks users choose from | any signed-in ISO user | platform owner only | BUILT (isohub.html v0.1) |
 | 11 | `iso_legal_register/{id}` (orgId, libraryId) | Each organisation's selected laws, evaluation, owner, evidence | members of the org | admin; assigned owner updates evaluation | BUILT (isohub.html v0.1) |
-| 12 | `iso_horizon/{id}` | Horizon scan results shared to ISO users | any signed-in ISO user | platform owner / scheduled scan only | PLANNED |
+| 12 | `iso_horizon/latest` | Horizon scan results shared to ISO users | any signed-in ISO user | no client writes: written by the GitHub sync job through the Admin SDK, which bypasses rules | BUILT (isohub.html v0.1) |
 | 13 | `iso_activity/{id}` (orgId) | Audit trail of who changed what and when | admin; auditor | create only by members; no update or delete | BUILT (isohub.html v0.1) |
+| 14 | `iso_horizon_ack/{orgId}` | Which horizon items each organisation has reviewed (map keyed by normalised item name) | members of the org | staff of the org (set with merge) | BUILT (isohub.html v0.1) |
 
 ## Existing paths the module may read (confirm they already permit this)
 - `horizon/{doc}` in the existing SafeMarine state collection (weekly scan output). If the ISO module reads it directly, the existing rule must allow ISO users to read it. Preferred: the scan also writes to `iso_horizon` so no existing rule is touched.
@@ -60,11 +61,16 @@ Last updated: 30 Nov 2026
 - Certification: scope per standard (document id `{orgId}_{ISO9001|ISO14001|ISO45001}` in `iso_scope`, written with set/merge so the rule must allow create and update by staff), audits and stages in `iso_audits` (Stage 1 readiness checklist, Stage 2 outcome and certification decision, surveillance, recertification, internal), plan and report files via Storage with `parentType` `audit`.
 - Stage 1 screen shows a live position from existing collections (legal register evaluated, open majors and minors, overdue actions); no new reads.
 
+- Horizon: `Horizon` tab reads `iso_horizon/latest` and the org's `iso_horizon_ack/{orgId}`; the Legal register flags any entry whose title matches an unreviewed 'Action required' or 'Update available' item. Items are matched to the register by name, so a library entry and a scan item must share enough of a title to match.
+- Feed: `scripts/iso-horizon-sync.mjs` copies `gss_state/horizon` into `iso_horizon/latest` after the existing weekly scan (workflow `.github/workflows/iso-horizon-sync.yml`, additive; the existing scan and workflow are unchanged). It needs the existing `FIREBASE_SERVICE_ACCOUNT` secret. GitHub only runs workflow files on the default branch, so the workflow starts working after this branch is merged; run it once by hand from the Actions tab.
+- Known limit: the scan's watchlist is the GSS marine and standards list. Per-organisation scanning (watching each org's own register) is not built.
+
 ## Not built yet
-Separate audit plan and report generators, horizon scan, other standards' layers, email reminders, member admin screen.
+Separate audit plan and report generators, other standards' layers, email reminders, member admin screen.
 
 ## Change history
 - 30 Nov 2026: log created; collections 1 to 13 and storage paths S1 to S2 planned.
 - 30 Nov 2026: isohub.html v0.1 built; collections 1, 2, 3, 6, 7, 8, 9, 13 and storage S1 now in use. `iso_legal_library` will be seeded from `iso/legal-library-seed.json` (108 entries) when the library screen is built.
 - 30 Nov 2026: legal register and library screens added; `iso_legal_register` (create, update, delete) and `iso_legal_library` (read all, batch write by owner) now in use; role `owner` added.
 - 30 Nov 2026: Certification tab added; `iso_scope` (set/merge) and `iso_audits` (create, update) now in use; evidence `parentType` `audit` added.
+- 30 Nov 2026: Horizon tab added; `iso_horizon/latest` read by ISO users, `iso_horizon_ack/{orgId}` (set/merge by staff) added as row 14; sync script and workflow added.
