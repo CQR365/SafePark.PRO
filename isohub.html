@@ -549,7 +549,7 @@ function progHtml(){
   <p>${[1,2,3].map(y=>`<button class="btn ${progYear===y?'':'alt'} sm" onclick="progYear=${y};renderCert()">Year ${y}</button> `).join('')}</p><h3 style="margin-top:0">${esc(yearLabel(progYear))}</h3>
   ${can?'<p><button class="btn" onclick="openProg()">+ Add to programme</button> <button class="btn alt" onclick="autoProg()">Auto-create all three years</button></p>':''}
   <table><tr><th>Planned</th><th>Type</th><th>Department</th><th>Standards</th><th>Auditor</th><th>Status</th><th></th></tr>
-  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}</td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
+  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}${it.topic?': '+esc(it.topic):''}</td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
   <div class="card"><h3 style="margin-top:0">Coverage across the cycle (audits planned per department)</h3><table><tr><th>Department</th><th>Year 1</th><th>Year 2</th><th>Year 3</th><th></th></tr>${cov||'<tr><td colspan="5" class="muted">Add departments in Setup.</td></tr>'}</table></div>`;
 }
 async function saveCycle(){const v=$('cy_s').value;if(!v)return alert('Choose a date.');
@@ -560,26 +560,30 @@ function openProg(id){
   <div class="row"><div><label>Year</label><select id="p_y">${[1,2,3].map(y=>`<option value="${y}" ${it.year===y?'selected':''}>${esc(yearLabel(y))}</option>`).join('')}</select></div><div><label>Planned month</label><input id="p_m" type="month" value="${esc(it.planned||'')}"></div></div>
   <div class="row"><div><label>Type</label><select id="p_t">${PTYPE.map(x=>`<option ${it.type===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Department</label><select id="p_d"><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${it.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <p><label>Standards</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="p_s" value="${x}" ${(it.standards||[]).includes(x)?'checked':''} style="width:auto"> ${x}</label>`).join('')}</p>
-  <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div></div>
+  <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div><div><label>Process or topic (process audits)</label><input id="p_p" value="${esc(it.topic||'')}"></div></div>
   <label>Criteria and focus (processes, risk, results of previous audits)</label><textarea id="p_f">${esc(it.focus||'')}</textarea>
   <div class="row"><button class="btn" onclick="saveProg('${id||''}')">Save</button>${id?`<button class="btn alt" onclick="delProg('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
 }
 async function saveProg(id){
   const standards=[...document.querySelectorAll('.p_s:checked')].map(x=>x.value);if(!standards.length)return alert('Choose at least one standard.');
-  const doc={orgId,year:+$('p_y').value,planned:$('p_m').value,type:$('p_t').value,dept:$('p_d').value,standards,auditor:$('p_a').value.trim(),focus:$('p_f').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  const doc={orgId,year:+$('p_y').value,planned:$('p_m').value,type:$('p_t').value,dept:$('p_d').value,standards,auditor:$('p_a').value.trim(),topic:$('p_p').value.trim(),focus:$('p_f').value.trim(),updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.programme).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.programme).add(doc)}
   progYear=doc.year;log('programme item saved',doc.dept||'whole system');closeDlg();await load();certTab='prog';go('cert');
 }
 async function autoProg(){
   const c=cyc().start;if(!c)return alert('Set and save the cycle start date first.');
-  if(!cache.depts.length)return alert('Add departments in Setup first.');
   const all=items(),st=new Date(c),batch=db.batch();let n=0;
   [1,2,3].forEach(y=>cache.depts.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach((d,i)=>{
     if(all.some(x=>x.dept===d.name&&x.year===y))return;
     const m=new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
-  if(!n)return alert('Every department already has an audit planned in each year.');
-  if(!confirm('Create '+n+' departmental audits (each department once a year, all three standards, months spread across the year)? Existing items are left alone and you can edit each one afterwards.'))return;
+  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',4],['Competence and training','Competence, training and records across all departments (clause 7.2)',8]];
+  [1,2,3].forEach(y=>PROC.forEach(pr=>{
+    if(all.some(x=>x.topic===pr[0]&&x.year===y))return;
+    const m=new Date(st.getFullYear()+y-1,st.getMonth()+pr[2],1);
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:'Process audit',topic:pr[0],dept:'',standards:STANDARDS.slice(),auditor:'',focus:pr[1],auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+  if(!n)return alert('Everything is already planned in each year.');
+  if(!confirm('Create '+n+' audits: each department once a year, plus a Purchasing and external providers audit and a Competence and training audit each year (all three standards, months spread across the year)? Existing items are left alone and you can edit each one afterwards.'))return;
   await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
 }
 async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
