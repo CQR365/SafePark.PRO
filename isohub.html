@@ -1070,9 +1070,25 @@ async function loadDraftObj(){
   for(const o of add)await db.collection(C.objectives).add(Object.assign({orgId,dept:'',due:'',status:'Planned',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()},o,{kpis:o.kpis.map(k=>Object.assign({readings:[]},k))}));
   log('draft objectives loaded',String(add.length));await load();certTab='obj';go('cert');
 }
+/* One screen to enter this period's KPI readings for every objective */
+function openReadings(){
+  const rows=[];cache.objectives.forEach(o=>(o.kpis||[]).forEach((k,i)=>{const st=kpiState(k);rows.push(`<tr><td>${esc(o.standard)}</td><td>${esc(k.name)}</td><td>${st.l?esc(st.l.value)+esc(k.unit||'')+' <span class="muted">('+esc(ukd(st.l.date))+')</span>':'<span class="muted">none</span>'}</td><td>${k.target!==''&&k.target!=null?(k.dir==='max'?'at most ':'at least ')+esc(k.target)+esc(k.unit||''):'<span class="muted">no target</span>'}</td><td><input class="rd_v" data-o="${o.id}" data-i="${i}" type="number" step="any" style="min-width:80px"></td></tr>`)}));
+  openDlg(`<h3>Enter readings</h3><p class="muted">Type this period's figure against each KPI. Leave a box empty to skip it.</p>
+  <div class="row"><div><label>Reading date</label><input id="rd_d" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
+  <div style="overflow:auto"><table><tr><th>Standard</th><th>KPI</th><th>Latest</th><th>Target</th><th>New reading</th></tr>${rows.join('')||'<tr><td colspan="5" class="muted">No objectives with KPIs yet.</td></tr>'}</table></div>
+  <p><button class="btn" onclick="saveReadings()">Save readings</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveReadings(){
+  const d=$('rd_d').value||new Date().toISOString().slice(0,10),by={};let n=0;
+  document.querySelectorAll('.rd_v').forEach(el=>{if(el.value==='')return;const o=cache.objectives.find(x=>x.id===el.dataset.o);if(!o)return;
+    const ks=by[o.id]||(by[o.id]=JSON.parse(JSON.stringify(o.kpis||[])));const k=ks[+el.dataset.i];k.readings=(k.readings||[]).filter(r=>r.date!==d);k.readings.push({date:d,value:+el.value,by:me.uid});n++});
+  if(!n)return alert('Type at least one reading.');
+  for(const id in by)await db.collection(C.objectives).doc(id).update({kpis:by[id],updatedBy:me.uid,updatedAt:ts()});
+  log('KPI readings entered',n+' on '+d);closeDlg();await load();certTab='obj';go('cert');
+}
 function objHtml(){
   const O=cache.objectives.slice().sort((a,b)=>(a.standard||'').localeCompare(b.standard||''));
-  return apprStrip('objectives')+`${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button> <button class="btn alt" onclick="loadDraftObj()">Load the 3 draft objectives</button></p>':''}
+  return apprStrip('objectives')+`${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button> <button class="btn alt" onclick="loadDraftObj()">Load the 3 draft objectives</button> <button class="btn alt" onclick="openReadings()">Enter readings</button></p>':''}
   <div class="card"><table><tr><th>Standard</th><th>Objective</th><th>Owner</th><th>Due</th><th>KPIs (latest vs target)</th><th>Status</th><th></th></tr>
   ${O.map(o=>`<tr><td>${esc(o.standard)}</td><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(ukd(o.due))}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: <b>${st.l?esc(st.l.value)+esc(k.unit||''):'-'}</b> / ${esc(k.target)}${esc(k.unit||'')} <span class="pill ${st.cls}">${st.txt}</span></div>`}).join('')||'<span class="muted">None</span>'}</td><td>${esc(o.status)}</td><td><button class="btn sm alt" onclick="openObj('${o.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No objectives yet. Objectives must be measurable, monitored and planned (clause 6.2).</td></tr>'}</table></div>`;
 }
