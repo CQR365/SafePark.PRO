@@ -906,13 +906,15 @@ function docsHtml(){
 }
 async function preloadDocs(){
   let P=[];try{P=await (await fetch('iso/gssp-documents-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
-  const have=new Set(cache.docs.map(d=>d.ref)),byLib={};cache.legal.forEach(l=>{byLib[l.libraryId]=l.id});
-  const todo=P.filter(p=>!have.has(p.ref));
-  if(!todo.length)return alert('Nothing to load: every document is already in the register.');
-  if(!confirm('Add '+todo.length+' policies to the document register, linked to the laws already in your register? Existing documents are not changed.'))return;
+  const byRef={},byLib={};cache.docs.forEach(d=>{byRef[d.ref]=d});cache.legal.forEach(l=>{byLib[l.libraryId]=l.id});
+  const todo=P.filter(p=>!byRef[p.ref]);
+  const link=P.filter(p=>byRef[p.ref]).map(p=>({d:byRef[p.ref],add:(p.laws||[]).map(x=>byLib['lib-'+x]).filter(x=>x&&!(byRef[p.ref].laws||[]).includes(x))})).filter(x=>x.add.length);
+  if(!todo.length&&!link.length)return alert('Nothing to load: every document and law link is already in the register.');
+  if(!confirm('Add '+todo.length+' new policies and '+link.reduce((n,x)=>n+x.add.length,0)+' extra law links to '+link.length+' existing documents? Existing documents are not otherwise changed.'))return;
   const b=db.batch();
   todo.forEach(p=>b.set(db.collection(C.docs).doc(),{orgId,ref:p.ref,title:p.title,type:p.type,version:p.version,status:p.status,owner:p.owner||'',issued:p.issued||'',laws:(p.laws||[]).map(x=>byLib['lib-'+x]).filter(Boolean),createdBy:me.uid,createdAt:ts()}));
-  await b.commit();log('documents pre-loaded',todo.length+' policies');await load();legalTab='docs';go('legal');
+  link.forEach(x=>b.update(db.collection(C.docs).doc(x.d.id),{laws:firebase.firestore.FieldValue.arrayUnion(...x.add)}));
+  await b.commit();log('documents pre-loaded',todo.length+' new, '+link.length+' relinked');await load();legalTab='docs';go('legal');
 }
 function openDoc(id){
   const x=id?cache.docs.find(v=>v.id===id):{type:DTYPE[0],status:'Draft',laws:[]};if(!x)return;
