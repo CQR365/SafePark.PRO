@@ -1085,13 +1085,25 @@ async function autoProg(){
     if(all.some(x=>x.dept===d.name&&x.year===y))return;
     const m=new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
-  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',4],['Competence and training','Competence, training and records across all departments (clause 7.2)',8]];
+  const S9='ISO 9001',S14='ISO 14001',S45='ISO 45001';
+  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',4],['Competence and training','Competence, training and records across all departments (clause 7.2)',8],
+   ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',1,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
+   ['Environmental aspects and impacts','Aspects identified, significant aspects known and controlled (14001 clause 6.1.2)',3,[S14],[S14+'|6.1.2',S14+'|8.1']],
+   ['Hazard identification and risk assessment','Hazards identified and risks assessed, including non-routine work (45001 clause 6.1.2)',5,[S45],[S45+'|6.1.2.1',S45+'|6.1.2.2',S45+'|8.1.2']],
+   ['Emergency preparedness and drills','Emergency arrangements and drills, especially on the vessels (14001 and 45001 clause 8.2)',7,[S14,S45],[S14+'|8.2',S45+'|8.2']],
+   ['Incident investigation and corrective actions','Incidents investigated and corrective actions closed (45001 clause 10.2)',9,[S45],[S45+'|10.2']],
+   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',10,[S45],[S45+'|5.4']]];
   [1,2,3].forEach(y=>PROC.forEach(pr=>{
     if(all.some(x=>x.topic===pr[0]&&x.year===y))return;
     const m=new Date(st.getFullYear()+y-1,st.getMonth()+pr[2],1);
-    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:'Process audit',topic:pr[0],dept:'',standards:STANDARDS.slice(),auditor:'',focus:pr[1],auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:'Process audit',topic:pr[0],dept:'',standards:pr[3]||STANDARDS.slice(),clauses:pr[4]||[],auditor:'',focus:pr[1],auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+  /* higher-risk areas (dive and vessels) get a second visit part-way through each year */
+  [1,2,3].forEach(y=>cache.depts.filter(d=>/dive|vessel/i.test(d.name)).forEach(d=>{
+    if(all.some(x=>x.dept===d.name&&x.year===y&&x.second))return;
+    const m=new Date(st.getFullYear()+y-1,st.getMonth()+7,1);
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   if(!n)return alert('Everything is already planned in each year.');
-  if(!confirm('Create '+n+' audits: each department once a year, plus a Purchasing and external providers audit and a Competence and training audit each year (all three standards, months spread across the year)? Existing items are left alone and you can edit each one afterwards.'))return;
+  if(!confirm('Create '+n+' audits: each department once a year, plus eight process audits each year (purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Months are spread across the year. Existing items are left alone and you can edit each one afterwards.'))return;
   await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
 }
 async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
