@@ -23,7 +23,7 @@ Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), cl
 
 ## Still to do
 - Review the first-pass policy-to-clause mapping: each document now has a clause picker (Legal > Documents > Open), so correct the ticks there. Saving a document stores its clauses.
-- Send the Head Office, Dive and Vessels department names exactly as used so the fixed months match (match is on "office", "dive", "vessel"/"marine").
+- Department names: Stephen confirmed to keep them as they are (the fixed months match on "office", "dive", "vessel" or "marine" in the name, so any name containing those words works).
 - Add the other boats not on CrewSmart with + Add vessel. WBC3 is not tracked specially (Stephen, 30 Nov 2026: will review what is needed); use each vessel's certification and due date fields.
 - Confirm the diving wording on the Intertek scope record (diving is inside scope and audited by Intertek, per Stephen).
 - Agree objectives, scope and context with Jamie (draft objectives are loaded by a button in Certification > Objectives).
