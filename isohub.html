@@ -78,7 +78,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept'|'director'(top management: approves objectives and scope, read-only otherwise), departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
@@ -86,7 +86,7 @@ const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}<
 function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
 const MAX_MB=25;
 let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -127,8 +127,8 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
@@ -451,7 +451,7 @@ const RSTAT=['Not checked','Ready','Gap','Not applicable'];
 const sid=std=>orgId+'_'+std.replace(/\s/g,'');
 function renderCert(){
   const t=(k,n)=>`<button class="btn ${certTab===k?'':'alt'}" onclick="certTab='${k}';renderCert()">${n}</button> `;
-  $('main').innerHTML=`<p>${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}</p>`+({scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml}[certTab]||scopeHtml)();
+  $('main').innerHTML=`<p>${t('ctx','Context and parties ('+(cache.ctx||[]).length+')')}${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}</p>`+({ctx:ctxHtml,scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml}[certTab]||scopeHtml)();
 }
 function scopeHtml(){
   const can=isStaff();
@@ -755,11 +755,12 @@ async function saveMeet(id){
 const isApprover=()=>me&&(me.role==='director'||me.role==='owner');
 function aText(subject){
   if(subject==='objectives')return cache.objectives.slice().sort((a,b)=>(a.standard+a.title).localeCompare(b.standard+b.title)).map(o=>o.standard+': '+o.title+' (owner '+(o.dept||'-')+', due '+(o.due||'-')+')'+(o.kpis||[]).map(k=>'\n   KPI '+k.name+' target '+k.target+(k.unit||'')).join('')).join('\n');
+  if(subject==='context')return (cache.ctx||[]).filter(x=>x.status!=='Closed').slice().sort((a,b)=>(a.kind+a.title).localeCompare(b.kind+b.title)).map(x=>x.kind+': '+x.title+(x.category?' ('+x.category+')':'')+(x.link?' - '+x.link:'')+(x.needs?' - needs: '+x.needs:'')).join('\n');
   return STANDARDS.map(s=>{const d=cache.scope.find(x=>x.id===sid(s))||{};return s+': '+(d.statement||'(blank)')+'\n   Sites: '+(d.sites||'-')+'. Exclusions: '+(d.exclusions||'none')}).join('\n');
 }
 function aHash(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return String(h)}
 function apprStrip(subject){
-  const label=subject==='objectives'?'Business objectives':'Scope';
+  const label=subject==='objectives'?'Business objectives':subject==='context'?'Context and interested parties':'Scope';
   const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
   const cur=aHash(aText(subject));let msg,btn='';
   if(!last)msg='<span class="pill open">Not yet submitted</span> Top management has not yet agreed the '+label.toLowerCase()+'.';
@@ -779,7 +780,7 @@ async function submitAppr(subject){
 }
 function decideAppr(id){
   const a=cache.approvals.find(x=>x.id===id);if(!a)return;
-  openDlg(`<h3>Top management agreement: ${esc(a.subject==='objectives'?'business objectives':'scope')}</h3><pre style="white-space:pre-wrap;max-height:50vh;overflow:auto;border:1px solid #ccc;padding:8px">${esc(a.snapshot)}</pre>
+  openDlg(`<h3>Top management agreement: ${esc(a.subject==='objectives'?'business objectives':a.subject==='context'?'context and interested parties':'scope')}</h3><pre style="white-space:pre-wrap;max-height:50vh;overflow:auto;border:1px solid #ccc;padding:8px">${esc(a.snapshot)}</pre>
   <label>Comment (needed if you ask for changes)</label><textarea id="ap_c"></textarea>
   <div class="row"><button class="btn" onclick="saveAppr('${id}','Approved')">Agree</button><button class="btn alt" onclick="saveAppr('${id}','Changes requested')">Request changes</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
 }
@@ -787,6 +788,42 @@ async function saveAppr(id,st){
   const c=$('ap_c').value.trim();if(st!=='Approved'&&!c)return alert('Say what needs to change.');
   await db.collection(C.apps).doc(id).update({status:st,comment:c,decidedBy:me.uid,decidedName:me.name||me.email,decidedOn:ts()});
   log('approval '+st.toLowerCase(),id);closeDlg();await load();go('cert');
+}
+
+/* ---------- Context and interested parties (clauses 4.1 and 4.2) ---------- */
+const CXKIND=['Issue','Interested party'];
+const CXCAT=['Political','Economic','Social','Technological','Legal','Environmental','Market and customers','Organisational and people'];
+const CXPARTY=['Customers','Employees','Self-employed contractors and divers','Directors and owners','Regulators','Insurers','Suppliers and subcontractors','Certification body','Local community','Lenders'];
+function cxOverdue(x){const d=x.reviewedOn||'';const l=new Date();l.setFullYear(l.getFullYear()-1);return !d||d<l.toISOString().slice(0,10)}
+function ctxHtml(){
+  const X=(cache.ctx||[]).slice().sort((a,b)=>(a.kind+a.title).localeCompare(b.kind+b.title)),p=(x,y)=>y?Math.round(100*x/y):0;
+  const act=X.filter(x=>x.status!=='Closed'),rev=act.filter(x=>!cxOverdue(x)).length,link=act.filter(x=>x.kind==='Issue'?(x.link||'').trim():(x.needs||'').trim()).length;
+  return apprStrip('context')+`${isStaff()?'<p><button class="btn" onclick="openCtx()">+ Add issue or interested party</button></p>':''}
+  <div class="card"><b>Where we are</b> <span class="muted">(${act.length} active items)</span>${qBar('reviewed in the last 12 months',p(rev,act.length))}${qBar('with the needed detail recorded (link to risks and objectives, or needs and expectations)',p(link,act.length))}</div>
+  <div class="card"><table><tr><th>Type</th><th>Item</th><th>Category or group</th><th>Standards</th><th>Last reviewed</th><th>Status</th><th></th></tr>
+  ${X.map(x=>`<tr><td>${esc(x.kind)}</td><td>${esc(x.title)}</td><td>${esc(x.category||'')}</td><td>${esc((x.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td ${x.status!=='Closed'&&cxOverdue(x)?'style="color:var(--bad)"':''}>${esc(x.reviewedOn?ukd(x.reviewedOn):'never')}</td><td>${esc(x.status)}</td><td><button class="btn sm alt" onclick="openCtx('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing recorded yet.</td></tr>'}</table></div>`;
+}
+function openCtx(id){
+  const x=id?cache.ctx.find(v=>v.id===id):{kind:'Issue',status:'Active',standards:[...STANDARDS]};if(!x)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  openDlg(`<h3>${id?esc(x.title):'Add issue or interested party'}</h3>
+  <div class="row"><div><label>Type</label><select id="x_kind" ${dis} onchange="cxKind()">${CXKIND.map(k=>`<option ${x.kind===k?'selected':''}>${k}</option>`).join('')}</select></div>
+  <div><label>Status</label><select id="x_st" ${dis}><option ${x.status==='Active'?'selected':''}>Active</option><option ${x.status==='Closed'?'selected':''}>Closed</option></select></div>
+  <div><label>Last reviewed</label><input id="x_rev" type="date" value="${esc(x.reviewedOn||new Date().toISOString().slice(0,10))}" ${dis}></div></div>
+  <label>Issue, or interested party</label><input id="x_t" value="${esc(x.title||'')}" ${dis} list="x_dl"><datalist id="x_dl">${CXPARTY.map(k=>`<option>${k}</option>`).join('')}</datalist>
+  <div id="x_iss"><label>Category (PESTLE)</label><select id="x_cat" ${dis}>${CXCAT.map(k=>`<option ${x.category===k?'selected':''}>${k}</option>`).join('')}</select>
+  <label>Why it matters, and where it is dealt with (risk, objective, procedure)</label><textarea id="x_link" ${dis}>${esc(x.link||'')}</textarea></div>
+  <div id="x_par"><label>Their relevant needs and expectations</label><textarea id="x_needs" ${dis}>${esc(x.needs||'')}</textarea>
+  <label>Does any of it become a compliance obligation or requirement we must meet? How is it handled?</label><textarea id="x_obl" ${dis}>${esc(x.obligation||'')}</textarea></div>
+  <p><label>Standards it relates to</label>${STANDARDS.map(s=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="x_std" value="${s}" ${(x.standards||[]).includes(s)?'checked':''} ${dis} style="width:auto"> ${s}</label>`).join('')}</p>
+  <div class="row">${can?`<button class="btn" onclick="saveCtx('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);cxKind();
+}
+function cxKind(){const p=$('x_kind').value==='Interested party';$('x_iss').style.display=p?'none':'';$('x_par').style.display=p?'':'none'}
+async function saveCtx(id){
+  const t=$('x_t').value.trim();if(!t)return alert('Enter the issue or interested party.');
+  const doc={orgId,kind:$('x_kind').value,status:$('x_st').value,reviewedOn:$('x_rev').value,title:t,category:$('x_cat').value,link:$('x_link').value.trim(),needs:$('x_needs').value.trim(),obligation:$('x_obl').value.trim(),standards:[...document.querySelectorAll('.x_std:checked')].map(s=>s.value),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.ctx).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.ctx).add(doc)}
+  log('context saved',t);closeDlg();await load();certTab='ctx';go('cert');
 }
 
 
