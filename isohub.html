@@ -187,7 +187,7 @@ function newReq(){
 }
 async function saveReq(){
   const txt=$('n_txt').value.trim();if(!txt||!$('n_dept').value)return alert('Choose a department and enter the request.');
-  const doc={orgId,ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
   const r=await db.collection(C.requests).add(doc);log('request created',doc.ref);closeDlg();await load();go('req');
 }
 function filesFor(type,id){return cache.evidence.filter(e=>e.parentType===type&&e.parentId===id)}
@@ -201,11 +201,21 @@ function openReq(id){
   <p class="muted">Due ${esc(r.due?ukd(r.due):'not set')} · raised by ${esc(r.createdByName||'')} · ${esc(r.status)}</p>
   ${r.reviewNote?`<p class="msg">Reviewer note: ${esc(r.reviewNote)}</p>`:''}
   <label>Answer</label><textarea id="a_txt" ${canAnswer?'':'disabled'}>${esc(r.response||'')}</textarea>
-  <p><label>Evidence (photos, PDFs, documents; max ${MAX_MB} MB each)</label><span id="fl">${fileLinks('request',id)}</span></p>
+  ${isStaff()&&(r.status==='Open'||r.status==='Returned')?`<div class="card"><b>Send to the department</b><div class="muted">${r.sentTo?'Last sent to '+esc(r.sentTo)+' on '+esc(fmt(r.sentOn)):'Not sent yet.'} They need no login: they open the link, answer, attach evidence and press Submit, and it comes back here.</div>
+  <div class="row"><div><label>Email address</label><input id="re_to" value="${esc(r.sentTo||'')}"></div><div><label>Their name</label><input id="re_nm" value="${esc(r.respondent||'')}"></div></div>
+  <p><button class="btn" onclick="emailReq('${id}')">Open email to send</button> <button class="btn alt" onclick="navigator.clipboard?navigator.clipboard.writeText(reqLink('${id}')).then(()=>alert('Link copied.')):prompt('Copy this link',reqLink('${id}'))">Copy link</button></p></div>`:''}
+  <p><label>Evidence (photos, PDFs, documents; max ${MAX_MB} MB each)</label><span id="fl">${fileLinks('request',id)}${(r.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</span></p>
   ${canAnswer?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('request','${id}')">Upload selected</button></p>`:''}
   <div class="row">${canAnswer?`<button class="btn" onclick="submitAnswer('${id}')">Submit answer</button>`:''}
   ${canReview?`<button class="btn" onclick="review('${id}','Accepted')">Accept</button><button class="btn alt" onclick="review('${id}','Returned')">Return for more</button><button class="btn alt" onclick="raiseFromReq('${id}')">Raise finding</button>`:''}
   <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+const reqLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?r='+id;
+async function emailReq(id){
+  const r=cache.requests.find(x=>x.id===id),to=$('re_to').value.trim(),nm=$('re_nm').value.trim();if(!r)return;if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'We need the following for '+r.dept+(r.vessel?' ('+r.vessel+')':'')+(r.due?' by '+ukd(r.due):'')+':\n\n'+r.text+'\n\nOpen it here, no login needed:\n'+reqLink(id)+'\n\nType your answer, attach any evidence (photos or documents) and press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  await db.collection(C.requests).doc(id).update({sentTo:to,respondent:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Evidence request '+r.ref+' for '+r.dept)+'&body='+encodeURIComponent(body);
 }
 async function submitAnswer(id){
   await db.collection(C.requests).doc(id).update({response:$('a_txt').value.trim(),status:'Answered',answeredBy:me.uid,answeredAt:ts()});

@@ -50,6 +50,7 @@ function boot(){
   db=window.firebaseDb;storage=firebase.storage();
   const qp=new URLSearchParams(location.search);SID=qp.get('s');
   if(qp.get('c'))return bootSurvey(qp.get('c'));
+  if(qp.get('r'))return bootReq(qp.get('r'));
   if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
   db.collection('iso_auditsets').doc(SID).get().then(d=>{
     if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
@@ -123,6 +124,48 @@ async function saveSurvey(submit){
   $('sv').textContent='Saving…';
   try{await db.collection('iso_surveys').doc(CID).update(upd);if(submit){SV.status='Answered';SV.respondentName=nm;drawSurvey();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can return to the same link later.'}
   catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
+}
+/* ----- evidence request (?r=ID) ----- */
+let RQ=null,RID=null;
+function bootReq(id){
+  RID=id;db.collection('iso_requests').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This request could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    RQ=d.data();RQ.files=RQ.files||[];drawReq();
+  }).catch(()=>msg('Could not open the request. Check your connection and try again.'));
+}
+const rqLocked=()=>RQ.status!=='Open'&&RQ.status!=='Returned';
+function rqFiles(){return RQ.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
+function drawReq(){
+  $('ttl').textContent=(RQ.orgName||'Audit')+' · evidence request';const L=rqLocked();
+  $('main').innerHTML=`<div class="card"><b>${esc(RQ.ref)}</b> for ${esc(RQ.dept)}${RQ.vessel?' · '+esc(RQ.vessel):''}
+  <div class="muted">${RQ.due?'Please reply by '+esc(ukd(RQ.due))+'. ':''}${esc(RQ.standard||'')} ${esc(RQ.clause||'')}</div></div>
+  <div class="card"><b>What we need</b><div>${esc(RQ.text)}</div></div>
+  ${RQ.status==='Returned'&&RQ.reviewNote?'<div class="msg">More is needed: '+esc(RQ.reviewNote)+'</div>':''}
+  ${L?'<div class="msg ok">Your answer has been sent'+(RQ.answeredByName?' by '+esc(RQ.answeredByName):'')+'. Thank you.</div>':''}
+  <div class="card"><label>Your answer</label><textarea id="rq_a" ${L?'disabled':''} oninput="RQ.response=this.value">${esc(RQ.response||'')}</textarea>
+  <div id="rq_f">${rqFiles()}</div>
+  ${L?'':`<input type="file" id="rq_u" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" onchange="upReq()"><div class="muted" id="rq_us"></div>`}</div>
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="rq_n" value="${esc(RQ.answeredByName||RQ.respondent||'')}">
+  <button class="btn alt" onclick="saveReqA(false)">Save and finish later</button><button class="btn" onclick="saveReqA(true)">Submit</button><div id="rq_sv" class="muted"></div></div>`}`;
+}
+async function upReq(){
+  const input=$('rq_u');if(!input.files.length)return;$('rq_us').textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>MAX_MB*1048576){alert(f.name+' is over '+MAX_MB+' MB.');continue}
+    const path=`iso/${RQ.orgId}/evidence/req_${RID}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();RQ.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}
+    catch(e){alert('Upload failed for '+f.name+'. Check your connection and try again.')}
+  }
+  input.value='';$('rq_us').textContent='';$('rq_f').innerHTML=rqFiles();
+  try{await db.collection('iso_requests').doc(RID).update({files:RQ.files})}catch(_){}
+}
+async function saveReqA(submit){
+  const nm=$('rq_n').value.trim();RQ.response=$('rq_a').value;
+  if(submit){if(!nm)return alert('Please enter your name.');if(!RQ.response.trim()&&!RQ.files.length)return alert('Please type an answer or attach evidence.');if(!confirm('Submit? You will not be able to change it afterwards.'))return}
+  const upd={response:RQ.response,files:RQ.files,answeredByName:nm};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('rq_sv').textContent='Saving…';
+  try{await db.collection('iso_requests').doc(RID).update(upd);if(submit){RQ.status='Answered';RQ.answeredByName=nm;drawReq();window.scrollTo(0,0)}else $('rq_sv').textContent='Saved. You can return to the same link later.'}
+  catch(e){$('rq_sv').textContent='Could not save. Check your connection and try again. Your answer is still on this page.'}
 }
 boot();
 </script>
