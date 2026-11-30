@@ -290,7 +290,7 @@ function newFinding(r){
   openDlg(`<h3>Raise finding</h3>
   <div class="row"><div><label>Type</label><select id="f_type"><option>Major NC</option><option selected>Minor NC</option><option>OFI</option></select></div>
   <div><label>Standard</label><select id="f_std" onchange="setCl('f_std','cl2')">${STANDARDS.map(s=>`<option ${r&&r.standard===s?'selected':''}>${s}</option>`).join('')}</select></div>
-  <div><label>Clause</label><input id="f_cl" list="cl2" value="${esc(r?r.clause:'')}"><datalist id="cl2">${clOpts(r&&r.standard||'ISO 9001')}</datalist></div>
+  <div><label>Clause (required)</label><input id="f_cl" list="cl2" value="${esc(r?r.clause:'')}"><datalist id="cl2">${clOpts(r&&r.standard||'ISO 9001')}</datalist></div>
   <div><label>Department</label><select id="f_dept">${deptOptions()}</select></div>
   <div><label>Vessel</label><select id="f_ves">${vesselOptions()}</select></div></div>
   <div class="row"><div><label>Raised at audit (optional)</label><select id="f_au"><option value=""></option>${cache.audits.map(a=>`<option value="${a.id}" ${window._fa===a.id?'selected':''}>${esc(a.stage)} ${esc(ukd(a.date))} ${esc(a.dept||'')}</option>`).join('')}</select></div></div>
@@ -302,6 +302,7 @@ function newFinding(r){
 }
 async function saveFinding(reqId){
   const d=$('f_desc').value.trim();if(!d)return alert('Describe the finding.');
+  const cl=$('f_cl').value.trim(),std=$('f_std').value;if(!cl)return alert('Choose the clause this finding refers to.');if(!(CLMAP[std]||[]).some(c=>c[0]===cl))return alert('Clause '+cl+' is not in the '+std+' list. Pick one from the suggestions, or change the standard.');
   const doc={orgId,ref:ref($('f_type').value==='OFI'?'OFI':'NCR'),type:$('f_type').value,standard:$('f_std').value,clause:$('f_cl').value.trim(),dept:$('f_dept').value,vessel:$('f_ves').value,description:d,evidenceText:$('f_ev').value.trim(),requirement:$('f_req').value.trim(),requestId:reqId||'',auditId:$('f_au').value,status:'Open',raisedBy:me.uid,raisedByName:me.name||me.email,createdAt:ts()};
   await db.collection(C.findings).add(doc);log('finding raised',doc.ref);closeDlg();await load();go('find');
 }
