@@ -78,7 +78,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
@@ -86,7 +86,7 @@ const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}<
 function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
 const MAX_MB=25;
 let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -127,18 +127,18 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,sets:renderSets,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -514,6 +514,147 @@ async function saveAudit(id){
   const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,dept:$('au_dept').value,clauses:pickedCl('ac'),lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.audits).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.audits).add(doc)}
   log('audit saved',doc.stage);closeDlg();await load();certTab='audits';go('cert');
+}
+
+/* ---------- Audit question sets: send to a department head or vessel (remote), or complete on the visit (in person) ---------- */
+const QMODE=['Remote (sent to respondent)','In person (auditor completes)'];
+const QANS=['Yes','Partly','No','Not applicable'];
+const QRES=['Conforming','Evidence missing','Improvement finding','Potential nonconformity','Not applicable'];
+const _c=(cl,t,sc,ev)=>['ISO 9001','ISO 14001','ISO 45001'].map(s=>({std:s,cl,sc:sc||'all',ev:ev!==false,t}));
+const QBANK=[
+ ..._c('4.3','Is the scope of the management system known to you, and does your work fall inside it?','all',false),
+ ..._c('5.2','Do you know where the policy is, and can you explain what it means for your work?','all',false),
+ ..._c('5.3','Are your roles, responsibilities and authorities written down and understood by your team?'),
+ ..._c('7.2','Are training, qualification and competence records held for everyone doing work that affects the system?'),
+ ..._c('7.3','Are your people aware of the policy, their contribution and the consequence of not conforming?','all',false),
+ ..._c('7.5.3','Are the controlled documents you use current, and are old versions withdrawn?'),
+ ..._c('9.2.1','Were your internal audit findings from the last audit actioned and closed on time?'),
+ ..._c('10.2','Show how a recent nonconformity or incident was investigated and the corrective action closed.'),
+ {std:'ISO 9001',cl:'5.1.2',sc:'all',ev:true,t:'How are customer requirements and satisfaction monitored for your work?'},
+ {std:'ISO 9001',cl:'6.2',sc:'all',ev:true,t:'Are the quality objectives that apply to you measured, and what is the latest result?'},
+ {std:'ISO 9001',cl:'7.1.3',sc:'office',ev:true,t:'Is the infrastructure needed for your work (buildings, equipment, software) maintained?'},
+ {std:'ISO 9001',cl:'7.1.5',sc:'all',ev:true,t:'Is measuring and monitoring equipment you use calibrated or verified, with records?'},
+ {std:'ISO 9001',cl:'8.1',sc:'all',ev:true,t:'Are your operational processes planned and controlled, with criteria for acceptance?'},
+ {std:'ISO 9001',cl:'8.4',sc:'all',ev:true,t:'Are external providers you use evaluated, approved and monitored, and is the list current?'},
+ {std:'ISO 9001',cl:'8.5.1',sc:'vessel',ev:true,t:'Are work instructions, checklists and records completed for operations on board or on site?'},
+ {std:'ISO 9001',cl:'8.7',sc:'all',ev:true,t:'How are nonconforming products, services or outputs identified and controlled?'},
+ {std:'ISO 9001',cl:'9.1.2',sc:'all',ev:true,t:'Is customer feedback collected and acted on? Provide the latest example.'},
+ {std:'ISO 14001',cl:'6.1.2',sc:'all',ev:true,t:'Are the environmental aspects of your activities identified, with significant aspects known to your team?'},
+ {std:'ISO 14001',cl:'6.1.3',sc:'all',ev:true,t:'Do you know which legal and other compliance obligations apply to your activities, and are they evaluated?'},
+ {std:'ISO 14001',cl:'8.1',sc:'vessel',ev:true,t:'Are controls for fuel, oil, waste and discharge on board in place and records kept?'},
+ {std:'ISO 14001',cl:'8.1',sc:'office',ev:true,t:'Are waste segregation, energy use and supplier controls operated as planned?'},
+ {std:'ISO 14001',cl:'8.2',sc:'all',ev:true,t:'Are spill and environmental emergency arrangements in place, and when were they last tested?'},
+ {std:'ISO 14001',cl:'9.1.2',sc:'all',ev:true,t:'Has compliance with legal obligations been evaluated recently, and what was the outcome?'},
+ {std:'ISO 45001',cl:'5.4',sc:'all',ev:true,t:'How are workers consulted and involved in health and safety? Show recent meeting or toolbox records.'},
+ {std:'ISO 45001',cl:'6.1.2',sc:'all',ev:true,t:'Are hazards identified and risk assessments current for all your activities, including non-routine work?'},
+ {std:'ISO 45001',cl:'6.1.3',sc:'all',ev:true,t:'Are the legal requirements that apply to your activities identified and evaluated?'},
+ {std:'ISO 45001',cl:'8.1.2',sc:'all',ev:true,t:'Show how controls (elimination, substitution, engineering, administrative, PPE) are applied to your main risks.'},
+ {std:'ISO 45001',cl:'8.1.3',sc:'all',ev:true,t:'Are changes to equipment, process or people assessed for health and safety effect before they are made?'},
+ {std:'ISO 45001',cl:'8.1.4',sc:'all',ev:true,t:'Are contractors and visitors given safety information and controlled?'},
+ {std:'ISO 45001',cl:'8.2',sc:'vessel',ev:true,t:'Are drills (fire, abandon ship, man overboard, medical) carried out and recorded?'},
+ {std:'ISO 45001',cl:'8.2',sc:'office',ev:true,t:'Are fire, first aid and emergency arrangements tested, with records?'},
+ {std:'ISO 45001',cl:'9.1.1',sc:'all',ev:true,t:'Are incidents, near misses and safety observations reported and counted for your area?'}
+];
+function qMatches(item,stds,clauses,target,vessel){
+  if(!stds.includes(item.std))return false;
+  if(clauses.length){const hit=clauses.some(c=>{const[s,k]=c.split('|');return s===item.std&&(k===item.cl||item.cl.startsWith(k+'.')||k.startsWith(item.cl+'.'))});if(!hit)return false}
+  const isV=/vessel|dive|boat/i.test(target||'')||!!vessel;
+  if(item.sc==='vessel'&&!isV)return false;
+  if(item.sc==='office'&&isV)return false;
+  return true;
+}
+function qAssess(it){
+  if(!it.answer)return '';
+  if(it.answer==='Not applicable')return 'Not applicable';
+  if(it.answer==='No')return 'Potential nonconformity';
+  if(it.answer==='Partly')return 'Improvement finding';
+  const n=filesFor('auditset',it.fid).length;
+  return(it.ev&&!n)?'Evidence missing':'Conforming';
+}
+const qSets=()=>mine(cache.sets||[]);
+function renderSets(){
+  const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}
+  <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>Due</th><th>Status</th><th></th></tr>
+  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No question sets yet.</td></tr>'}</table></div>`;
+}
+function newSet(){
+  openDlg(`<h3>New audit question set</h3>
+  <div class="row"><div><label>Audit (sets the standards and clauses)</label><select id="qs_au" onchange="setPreview()"><option value="">(choose standards below)</option>${cache.audits.map(a=>`<option value="${a.id}">${esc(a.stage)} ${esc(ukd(a.date))} ${esc(a.dept||'')}</option>`).join('')}</select></div>
+  <div><label>Send to department</label><select id="qs_dept" onchange="setPreview()">${deptOptions()}</select></div>
+  <div><label>Vessel or site (optional)</label><input id="qs_ves" oninput="setPreview()"></div></div>
+  <p><label>Standards (used when no audit is chosen)</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="qs_std" value="${x}" checked style="width:auto" onchange="setPreview()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Mode</label><select id="qs_mode">${QMODE.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label>Due date</label><input id="qs_due" type="date"></div></div>
+  <p class="muted" id="qs_pre"></p>
+  <p><button class="btn" onclick="saveSet()">Create question set</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);setPreview();
+}
+function setItems(){
+  const au=cache.audits.find(x=>x.id===$('qs_au').value);
+  const stds=au&&au.standards&&au.standards.length?au.standards:[...document.querySelectorAll('.qs_std:checked')].map(x=>x.value);
+  const cls=au?(au.clauses||[]):[];
+  return{au,stds,items:QBANK.filter(q=>qMatches(q,stds,cls,$('qs_dept').value,$('qs_ves').value.trim()))};
+}
+function setPreview(){const r=setItems();$('qs_pre').textContent=r.items.length+' questions selected for '+(r.stds.join(', ')||'no standard')+'.'}
+async function saveSet(){
+  const r=setItems();if(!r.items.length||!$('qs_dept').value)return alert('Choose a department and at least one standard with matching questions.');
+  const sref=ref('QS');
+  const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
+  const doc={orgId,ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const d=await db.collection('iso_auditsets').add(doc);log('question set created',sref);closeDlg();await load();go('sets');
+}
+function openSet(id){
+  const s=cache.sets.find(x=>x.id===id);if(!s)return;
+  const mineD=isStaff()||myDepts().includes(s.dept);
+  const canAns=mineD&&s.status!=='Assessed'&&(s.mode.startsWith('Remote')||isStaff());
+  const staff=isStaff();
+  openDlg(`<h3>${esc(s.ref)} · ${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</h3>
+  <p class="muted">${esc(s.mode)} · due ${esc(s.due?ukd(s.due):'not set')} · ${esc(s.status)}</p>
+  <div style="max-height:62vh;overflow:auto">${s.items.map((it,i)=>{const fid=id+'~'+it.qid;it.fid=fid;const res=qAssess(it);
+   return `<div class="card" style="margin:6px 0"><b>${esc(it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
+   <div class="row"><div><label>Answer</label><select id="qa_${i}" ${canAns?'':'disabled'} onchange="qLive(${i})"><option value=""></option>${QANS.map(x=>`<option ${it.answer===x?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label>Note</label><input id="qn_${i}" value="${esc(it.note||'')}" ${canAns?'':'disabled'}></div></div>
+   <span id="qf_${i}">${fileLinks('auditset',fid)}</span>
+   ${canAns?`<div><input type="file" id="qu_${i}" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upSet('${id}',${i})">Upload</button></div>`:''}
+   <div class="muted" id="qr_${i}">Proposed: <b>${esc(res||'awaiting answer')}</b></div>
+   ${staff&&s.status!=='Sent'||staff&&s.mode.startsWith('In')?`<label>Confirmed result</label><select id="qc_${i}" onchange="qFinal(${i})"><option value=""></option>${QRES.map(x=>`<option ${(it.final||'')===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`}).join('')}</div>
+  <div class="row">${canAns?`<button class="btn alt" onclick="saveSetAns('${id}',false)">Save draft</button><button class="btn" onclick="saveSetAns('${id}',true)">Submit answers</button>`:''}
+  ${staff&&s.status!=='Sent'?`<button class="btn" onclick="confirmSet('${id}')">Confirm results and raise findings</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  window._set=s;
+}
+function qLive(i){const s=window._set,it=s.items[i];it.answer=$('qa_'+i).value;$('qr_'+i).innerHTML='Proposed: <b>'+esc(qAssess(it)||'awaiting answer')+'</b>'}
+function qFinal(i){window._set.items[i].final=$('qc_'+i).value}
+async function upSet(id,i){
+  const s=window._set,it=s.items[i],input=$('qu_'+i);if(!input.files.length)return alert('Choose a file first.');
+  for(const f of input.files){
+    if(f.size>MAX_MB*1048576){alert(f.name+' is over '+MAX_MB+' MB.');continue}
+    const path=`iso/${orgId}/evidence/${it.fid}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
+      const rec={orgId,parentType:'auditset',parentId:it.fid,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
+      const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
+    }catch(e){alert('Upload failed for '+f.name+': '+(e.code||e.message))}
+  }
+  input.value='';$('qf_'+i).innerHTML=fileLinks('auditset',it.fid);qLive(i);
+}
+async function saveSetAns(id,submit){
+  const s=window._set;s.items.forEach((it,i)=>{it.answer=$('qa_'+i).value;it.note=$('qn_'+i).value.trim()});
+  if(submit&&s.items.some(it=>!it.answer))return alert('Answer every question, or choose Not applicable.');
+  s.items.forEach(it=>{it.result=qAssess(it);delete it.fid});
+  await db.collection('iso_auditsets').doc(id).update({items:s.items,status:submit?'Answered':s.status,answeredBy:me.uid,answeredAt:ts()});
+  log(submit?'question set answered':'question set saved',s.ref);closeDlg();await load();go('sets');
+}
+async function confirmSet(id){
+  const s=window._set;let n=0;const batch=db.batch();
+  s.items.forEach(it=>{it.final=it.final||qAssess(it);it.result=qAssess(it)});
+  const mk=(it,type)=>({orgId,ref:ref(type==='OFI'?'OFI':'NCR'),type,standard:it.std,clause:it.cl,dept:s.dept,description:it.text+(it.note?' — '+it.note:''),evidenceText:'Question set '+s.ref+': answer "'+it.answer+'"'+(it.final==='Evidence missing'?', no evidence attached':''),requirement:'',auditId:s.auditId||'',setId:id,status:'Open',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()});
+  s.items.forEach(it=>{
+    if(it.final==='Potential nonconformity'){batch.set(db.collection(C.findings).doc(),mk(it,'Minor NC'));n++}
+    else if(it.final==='Improvement finding'||it.final==='Evidence missing'){batch.set(db.collection(C.findings).doc(),mk(it,'OFI'));n++}
+  });
+  if(!confirm(n+' findings will be raised (nonconformities as Minor NC for you to upgrade if needed; improvement findings and missing evidence as OFI). Continue?'))return;
+  s.items.forEach(it=>{delete it.fid});
+  batch.update(db.collection('iso_auditsets').doc(id),{items:s.items,status:'Assessed',assessedBy:me.uid,assessedAt:ts()});
+  await batch.commit();log('question set assessed',s.ref);closeDlg();await load();go('sets');
 }
 
 
