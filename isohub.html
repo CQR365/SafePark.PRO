@@ -740,9 +740,19 @@ const DTYPE=['Policy','Procedure','Process','Form','Risk assessment','Manual','P
 function docsHtml(){
   const L=cache.docs.slice().sort((a,b)=>String(a.ref||a.title).localeCompare(String(b.ref||b.title)));
   const valid=new Set(cache.legal.map(l=>l.id)),n=d=>(d.laws||[]).filter(x=>valid.has(x)).length;
-  return `<p class="muted">${isStaff()?'<button class="btn sm" onclick="openDoc()">+ Add document</button> ':''}Link each document to the laws it cites. When the horizon scan flags a law, the documents that cite it are listed for review.</p>
+  return `<p class="muted">${isStaff()?'<button class="btn sm" onclick="openDoc()">+ Add document</button> ':''}${me.role==='owner'?'<button class="btn alt sm" onclick="preloadDocs()">Load GSSP policies</button> ':''}Link each document to the laws it cites. When the horizon scan flags a law, the documents that cite it are listed for review.</p>
   <div class="card"><table><tr><th>Ref</th><th>Document</th><th>Type</th><th>Version</th><th>Status</th><th>Laws cited</th><th></th></tr>
   ${L.map(d=>`<tr><td>${esc(d.ref||'')}</td><td>${esc(d.title)}</td><td>${esc(d.type||'')}</td><td>${esc(d.version||'')}</td><td><span class="pill ${d.status==='In force'?'done':'open'}">${esc(d.status||'')}</span></td><td>${n(d)||'<span class="muted">none linked</span>'}</td><td><button class="btn sm alt" onclick="openDoc('${d.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No documents yet.</td></tr>'}</table></div>`;
+}
+async function preloadDocs(){
+  let P=[];try{P=await (await fetch('iso/gssp-documents-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
+  const have=new Set(cache.docs.map(d=>d.ref)),byLib={};cache.legal.forEach(l=>{byLib[l.libraryId]=l.id});
+  const todo=P.filter(p=>!have.has(p.ref));
+  if(!todo.length)return alert('Nothing to load: every document is already in the register.');
+  if(!confirm('Add '+todo.length+' policies to the document register, linked to the laws already in your register? Existing documents are not changed.'))return;
+  const b=db.batch();
+  todo.forEach(p=>b.set(db.collection(C.docs).doc(),{orgId,ref:p.ref,title:p.title,type:p.type,version:p.version,status:p.status,owner:p.owner||'',issued:p.issued||'',laws:(p.laws||[]).map(x=>byLib['lib-'+x]).filter(Boolean),createdBy:me.uid,createdAt:ts()}));
+  await b.commit();log('documents pre-loaded',todo.length+' policies');await load();legalTab='docs';go('legal');
 }
 function openDoc(id){
   const x=id?cache.docs.find(v=>v.id===id):{type:DTYPE[0],status:'Draft',laws:[]};if(!x)return;
