@@ -156,6 +156,7 @@ function dash(){
     <div class="kpi"><b>${toReview.length}</b>answers to review</div>
     <div class="kpi"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
     <div class="kpi"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
+    <div class="kpi"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
     <div class="kpi"><b>${openF.length}</b>open findings</div>
     <div class="kpi"><b>${openA.length}</b>open actions</div>
     <div class="kpi"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
@@ -570,7 +571,7 @@ function qAssess(it){
   if(it.answer==='Not applicable')return 'Not applicable';
   if(it.answer==='No')return 'Potential nonconformity';
   if(it.answer==='Partly')return 'Improvement finding';
-  const n=filesFor('auditset',it.fid).length;
+  const n=filesFor('auditset',it.fid).length+(it.files||[]).length;
   return(it.ev&&!n)?'Evidence missing':'Conforming';
 }
 function qStats(S){
@@ -618,7 +619,7 @@ async function saveSet(){
   const r=setItems();if(!r.items.length||!$('qs_dept').value)return alert('Choose a department and at least one standard with matching questions.');
   const sref=ref('QS');
   const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
-  const doc={orgId,ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
   const d=await db.collection('iso_auditsets').add(doc);log('question set created',sref);closeDlg();await load();go('sets');
 }
 function openSet(id){
@@ -628,11 +629,14 @@ function openSet(id){
   const staff=isStaff();
   openDlg(`<h3>${esc(s.ref)} · ${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</h3>
   <p class="muted">${esc(s.mode)} · due ${esc(s.due?ukd(s.due):'not set')} · ${esc(s.status)}</p>${qStrip([s])}
+  ${staff&&s.mode.startsWith('Remote')&&s.status==='Sent'?`<div class="card"><b>Send to the respondent</b><div class="muted">${s.sentTo?'Last sent to '+esc(s.sentTo)+' on '+esc(fmt(s.sentOn)):'Not sent yet.'} They need no login: they open the link, answer, attach evidence and press Submit, and it comes back here.</div>
+  <div class="row"><div><label>Email address</label><input id="qe_to" value="${esc(s.sentTo||'')}"></div><div><label>Their name</label><input id="qe_nm" value="${esc(s.respondent||'')}"></div></div>
+  <p><button class="btn" onclick="emailSet('${id}')">Open email to send</button> <button class="btn alt" onclick="copySetLink('${id}')">Copy link</button></p></div>`:''}
   <div style="max-height:62vh;overflow:auto">${s.items.map((it,i)=>{const fid=id+'~'+it.qid;it.fid=fid;const res=qAssess(it);
    return `<div class="card" style="margin:6px 0"><b>${esc(it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
    <div class="row"><div><label>Answer</label><select id="qa_${i}" ${canAns?'':'disabled'} onchange="qLive(${i})"><option value=""></option>${QANS.map(x=>`<option ${it.answer===x?'selected':''}>${x}</option>`).join('')}</select></div>
    <div><label>Note</label><input id="qn_${i}" value="${esc(it.note||'')}" ${canAns?'':'disabled'}></div></div>
-   <span id="qf_${i}">${fileLinks('auditset',fid)}</span>
+   <span id="qf_${i}">${fileLinks('auditset',fid)}</span>${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} (from respondent)</a>`).join('')}
    ${canAns?`<div><input type="file" id="qu_${i}" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upSet('${id}',${i})">Upload</button></div>`:''}
    <div class="muted" id="qr_${i}">Proposed: <b>${esc(res||'awaiting answer')}</b></div>
    ${staff&&s.status!=='Sent'||staff&&s.mode.startsWith('In')?`<label>Confirmed result</label><select id="qc_${i}" onchange="qFinal(${i})"><option value=""></option>${QRES.map(x=>`<option ${(it.final||'')===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`}).join('')}</div>
@@ -643,6 +647,14 @@ function openSet(id){
 }
 function qLive(i){const s=window._set,it=s.items[i];it.answer=$('qa_'+i).value;$('qr_'+i).innerHTML='Proposed: <b>'+esc(qAssess(it)||'awaiting answer')+'</b>'}
 function qFinal(i){window._set.items[i].final=$('qc_'+i).value}
+const setLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?s='+id;
+async function emailSet(id){
+  const s=window._set,to=$('qe_to').value.trim(),nm=$('qe_nm').value.trim();if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'Please complete this short audit question set for '+s.dept+(s.vessel?' ('+s.vessel+')':'')+(s.due?' by '+ukd(s.due):'')+'.\n\nOpen it here, no login needed:\n'+setLink(id)+'\n\nAnswer each question, add a note and attach any evidence asked for (photos or documents), then press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  await db.collection('iso_auditsets').doc(id).update({sentTo:to,respondent:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Audit question set '+s.ref+' for '+s.dept)+'&body='+encodeURIComponent(body);
+}
+function copySetLink(id){const l=setLink(id);if(navigator.clipboard)navigator.clipboard.writeText(l).then(()=>alert('Link copied.'),()=>prompt('Copy this link',l));else prompt('Copy this link',l)}
 async function upSet(id,i){
   const s=window._set,it=s.items[i],input=$('qu_'+i);if(!input.files.length)return alert('Choose a file first.');
   for(const f of input.files){

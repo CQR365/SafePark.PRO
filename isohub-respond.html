@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Audit questions</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--ink:#14202b;--mute:#5b6b79;--line:#d5dde4;--bg:#f4f6f8;--accent:#0b4f6c;--ok:#1b7a43;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:14px 16px}
+header h1{font-size:18px;margin:0}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.muted{color:var(--mute);font-size:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input[type=text],textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+textarea{min-height:64px}
+.ans{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.ans label{margin:0;border:2px solid var(--line);border-radius:8px;padding:12px;text-align:center;font-size:16px;color:var(--ink);cursor:pointer}
+.ans input{position:absolute;opacity:0;pointer-events:none}
+.ans input:checked+span{font-weight:700}
+.ans label.on{border-color:var(--accent);background:#e8f2f6}
+.btn{background:var(--accent);color:#fff;border:0;padding:14px 18px;border-radius:8px;font:inherit;width:100%;cursor:pointer;margin-top:8px}
+.btn.alt{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.btn.sm{width:auto;padding:8px 12px;font-size:14px}
+.msg{padding:12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
+.ok{background:#e9f6ee;border-color:#b7dcc4}
+.file{display:block;font-size:14px;margin:2px 0}
+.bar{background:#ddd;height:8px;border-radius:4px;margin:6px 0 12px}.bar div{background:var(--accent);height:8px;border-radius:4px}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Audit questions</h1></header>
+<main id="main"><div class="msg">Loading…</div></main>
+<script>
+const MAX_MB=25,ANS=['Yes','Partly','No','Not applicable'];
+let db,storage,S=null,SID=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ukd=d=>{if(!d)return'';const[y,m,dd]=String(d).slice(0,10).split('-');return dd+'/'+m+'/'+y};
+function boot(){
+  if(!window.firebaseInitialized||!window.firebaseDb){setTimeout(boot,150);return}
+  db=window.firebaseDb;storage=firebase.storage();
+  SID=new URLSearchParams(location.search).get('s');
+  if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
+  db.collection('iso_auditsets').doc(SID).get().then(d=>{
+    if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    S=d.data();draw();
+  }).catch(()=>msg('Could not open the question set. Check your connection and try again.'));
+}
+function msg(t){$('main').innerHTML='<div class="msg">'+esc(t)+'</div>'}
+function locked(){return S.status!=='Sent'}
+function draw(){
+  $('ttl').textContent=(S.orgName||'Audit')+' · audit questions';
+  const done=S.items.filter(i=>i.answer).length,L=locked();
+  $('main').innerHTML=`<div class="card"><b>${esc(S.ref)}</b> for ${esc(S.dept)}${S.vessel?' · '+esc(S.vessel):''}
+  <div class="muted">${S.due?'Please complete by '+esc(ukd(S.due))+'. ':''}Answer each question, add a note if useful, and attach evidence where asked (photos, PDFs or documents). Your answers are saved when you press the buttons at the bottom.</div>
+  <div class="bar"><div style="width:${S.items.length?Math.round(100*done/S.items.length):0}%"></div></div><div class="muted" id="prog">${done} of ${S.items.length} answered</div></div>
+  ${L?'<div class="msg ok">This question set has been submitted'+(S.answeredByName?' by '+esc(S.answeredByName):'')+'. Thank you. It can no longer be changed here.</div>':''}
+  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc(it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}
+   <div class="ans">${ANS.map(a=>`<label class="${it.answer===a?'on':''}"><input type="radio" name="a${i}" value="${a}" ${it.answer===a?'checked':''} ${L?'disabled':''} onchange="pick(${i},this.value)"><span>${a}</span></label>`).join('')}</div>
+   <label>Note</label><textarea id="n${i}" ${L?'disabled':''} oninput="S.items[${i}].note=this.value">${esc(it.note||'')}</textarea>
+   <div id="f${i}">${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>
+   ${L?'':`<input type="file" id="u${i}" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" onchange="up(${i})"><div class="muted" id="us${i}"></div>`}</div>`).join('')}
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="nm" value="${esc(S.answeredByName||S.respondent||'')}">
+  <button class="btn alt" onclick="save(false)">Save and finish later</button><button class="btn" onclick="save(true)">Submit answers</button><div id="sv" class="muted"></div></div>`}`;
+}
+function pick(i,v){S.items[i].answer=v;document.querySelectorAll('input[name=a'+i+']').forEach(r=>r.parentNode.classList.toggle('on',r.checked));const d=S.items.filter(x=>x.answer).length;$('prog').textContent=d+' of '+S.items.length+' answered'}
+async function up(i){
+  const it=S.items[i],input=$('u'+i);if(!input.files.length)return;it.files=it.files||[];$('us'+i).textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>MAX_MB*1048576){alert(f.name+' is over '+MAX_MB+' MB.');continue}
+    const path=`iso/${S.orgId}/evidence/${SID}~${it.qid}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();it.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}
+    catch(e){alert('Upload failed for '+f.name+'. Check your connection and try again.')}
+  }
+  input.value='';$('us'+i).textContent='';$('f'+i).innerHTML=it.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('');
+  try{await db.collection('iso_auditsets').doc(SID).update({items:S.items})}catch(_){}
+}
+async function save(submit){
+  const nm=$('nm').value.trim();
+  if(submit){if(!nm)return alert('Please enter your name.');if(S.items.some(i=>!i.answer))return alert('Please answer every question, or choose Not applicable.');if(!confirm('Submit your answers? You will not be able to change them afterwards.'))return}
+  const upd={items:S.items,answeredByName:nm};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('sv').textContent='Saving…';
+  try{await db.collection('iso_auditsets').doc(SID).update(upd);if(submit){S.status='Answered';S.answeredByName=nm;draw();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can close this page and return to the same link later.'}
+  catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
+}
+boot();
+</script>
+</body>
+</html>
