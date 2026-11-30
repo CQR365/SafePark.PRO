@@ -77,8 +77,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 <script>
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
-   Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets'};
+   Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept'|'director'(top management: approves objectives and scope, read-only otherwise), departments:[], name }  */
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
@@ -86,7 +86,7 @@ const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}<
 function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
 const MAX_MB=25;
 let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -127,18 +127,18 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['meet','Meetings'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,sets:renderSets,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -455,7 +455,7 @@ function renderCert(){
 }
 function scopeHtml(){
   const can=isStaff();
-  return STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
+  return apprStrip('scope')+STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
   return `<div class="card"><h3 style="margin-top:0">${std} scope</h3>
   <label>Scope statement (types of products and services covered)</label><textarea id="${k}_st" ${dis}>${esc(d.statement||'')}</textarea>
   <div class="row"><div><label>Sites</label><input id="${k}_si" value="${esc(d.sites||'')}" ${dis}></div><div><label>People in scope</label><input id="${k}_hc" value="${esc(d.headcount||'')}" ${dis}></div><div><label>Shifts</label><input id="${k}_sh" value="${esc(d.shifts||'')}" ${dis}></div></div>
@@ -676,6 +676,119 @@ async function confirmSet(id){
   await batch.commit();log('question set assessed',s.ref);closeDlg();await load();go('sets');
 }
 
+/* ---------- Meetings (management review, H&S committee) and top management approval ---------- */
+const MTYPES=['Management review','H&S committee','Other meeting'];
+const MROLE=['Chaired','Attended','Presented','Minute-taker','Not present'];
+const MCOMMON=['Status of actions from previous management reviews','Changes in external and internal issues relevant to the system','Nonconformities and corrective actions','Monitoring and measurement results, and progress against objectives','Audit results (internal and external)','Performance of external providers','Adequacy of resources','Risks and opportunities, and the effectiveness of actions taken','Opportunities for improvement'];
+const MSTD={'ISO 9001':['Customer satisfaction and feedback from relevant interested parties','Process performance and conformity of products and services'],
+ 'ISO 14001':['Fulfilment of compliance obligations (legal register and horizon review)','Communications from interested parties, including complaints','Significant environmental aspects and any change to them'],
+ 'ISO 45001':['Fulfilment of legal requirements (legal register and horizon review)','Incidents, nonconformities and corrective actions','Consultation and participation of workers','Communications from interested parties, including complaints']};
+const MOUT=['Conclusions on suitability, adequacy and effectiveness of the system','Opportunities for continual improvement','Any need for changes to the system','Resources needed','Actions where objectives have not been achieved'];
+const MHS=['Actions from the last meeting','Incidents and near misses reviewed','Risk assessments and changes consulted on','Concerns and suggestions raised by workers or their representatives','Inspection and audit findings','Legal and horizon updates'];
+function mAgenda(type,stds){
+  if(type==='Management review'){const a=MCOMMON.slice();(stds||[]).forEach(s=>(MSTD[s]||[]).forEach(x=>{if(!a.includes(x))a.push(x)}));return a.concat(MOUT)}
+  if(type==='H&S committee')return MHS;return [];
+}
+function mWarn(m,files){
+  const w=[];if(m.status!=='Held')return w;
+  const ag=mAgenda(m.type,m.standards),tk=m.inputs||[],miss=ag.filter(x=>!tk.includes(x));
+  if(m.type==='Management review'){
+    if(!m.topMgmt)w.push('Top management is not recorded as present. A management review has to be carried out by top management.');
+    if(!(m.standards||[]).length)w.push('No standard selected, so the required inputs cannot be checked.');
+    if(miss.length)w.push(miss.length+' required input or output item(s) not covered: '+miss.slice(0,3).join('; ')+(miss.length>3?'; and more':''));
+    if(!(m.decisions||'').trim())w.push('No decisions or outputs recorded.');
+  }
+  if(m.type==='H&S committee'&&!(m.decisions||'').trim())w.push('No decisions or actions recorded.');
+  if(files===0)w.push('No minutes or evidence attached.');
+  return w;
+}
+function mStrip(){
+  const M=cache.meets||[],held=M.filter(m=>m.status==='Held'),today=new Date(),yr=new Date(today);yr.setFullYear(yr.getFullYear()-1);const lim=yr.toISOString().slice(0,10);
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  const mins=held.filter(m=>filesFor('meeting',m.id).length).length,ok=held.filter(m=>!mWarn(m,filesFor('meeting',m.id).length).length).length;
+  const rows=STANDARDS.map(s=>{const l=held.filter(m=>m.type==='Management review'&&(m.standards||[]).includes(s)&&m.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<div>${s}: ${l?'<span class="pill done">last review '+esc(ukd(l.date))+'</span>':'<span class="pill bad">no management review in the last 12 months</span>'}</div>`}).join('');
+  return `<div class="card"><b>Where we are</b> <span class="muted">(${held.length} meetings held)</span>${qBar('held meetings with minutes attached',p(mins,held.length))}${qBar('held meetings with no gaps against the checks below',p(ok,held.length))}<div style="margin-top:6px">${rows}</div></div>`;
+}
+function renderMeet(){
+  const M=(cache.meets||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button></p>':''}${mStrip()}
+  <div class="card"><table><tr><th>Date</th><th>Meeting</th><th>Standards</th><th>My part</th><th>Status</th><th>Files</th><th>Checks</th><th></th></tr>
+  ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
+}
+function openMeet(id){
+  const m=id?cache.meets.find(x=>x.id===id):{type:MTYPES[0],status:'Held',standards:[...STANDARDS],inputs:[],myRole:'Chaired'};if(!m)return;
+  const can=isStaff(),dis=can?'':'disabled';window._meet=m;
+  openDlg(`<h3>${id?esc(m.type)+' · '+esc(ukd(m.date)):'Add meeting'}</h3>
+  <div class="row"><div><label>Meeting</label><select id="m_type" ${dis} onchange="mRedraw()">${MTYPES.map(x=>`<option ${m.type===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Date</label><input id="m_date" type="date" value="${esc(m.date||'')}" ${dis}></div>
+  <div><label>Status</label><select id="m_st" ${dis} onchange="mChk()"><option ${m.status==='Planned'?'selected':''}>Planned</option><option ${m.status==='Held'?'selected':''}>Held</option></select></div>
+  <div><label>My part</label><select id="m_role" ${dis}>${MROLE.map(x=>`<option ${m.myRole===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="m_std" value="${x}" ${(m.standards||[]).includes(x)?'checked':''} ${dis} style="width:auto" onchange="mRedraw()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Chair</label><input id="m_chair" value="${esc(m.chair||'')}" ${dis}></div><div><label>Attendees</label><input id="m_att" value="${esc(m.attendees||'')}" ${dis}></div></div>
+  <label style="font-weight:400"><input type="checkbox" id="m_top" ${m.topMgmt?'checked':''} ${dis} style="width:auto" onchange="mChk()"> Top management present (the Managing Director or a director)</label>
+  <label id="m_aglab">Covered at the meeting</label><div id="m_ag" style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px"></div>
+  <label>Decisions and outputs</label><textarea id="m_dec" ${dis} oninput="mChk()">${esc(m.decisions||'')}</textarea>
+  <label>Actions arising (who, what, by when; raise them in Actions as well)</label><textarea id="m_act" ${dis}>${esc(m.actionsText||'')}</textarea>
+  <p><label>Agenda, minutes and evidence</label><span id="fl">${id?fileLinks('meeting',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('meeting','${id}')">Upload selected</button></p>`:''}
+  <div id="m_warn"></div>
+  <div class="row">${can?`<button class="btn" onclick="saveMeet('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  mDraw(m.inputs||[]);
+}
+function mCur(){return{type:$('m_type').value,status:$('m_st').value,topMgmt:$('m_top').checked,decisions:$('m_dec').value,standards:[...document.querySelectorAll('.m_std:checked')].map(x=>x.value),inputs:[...document.querySelectorAll('.m_in:checked')].map(x=>x.value)}}
+function mDraw(ticked){
+  const c=mCur(),ag=mAgenda(c.type,c.standards),dis=isStaff()?'':'disabled';
+  $('m_ag').innerHTML=ag.map(t=>`<label style="display:block;font-weight:400"><input type="checkbox" class="m_in" value="${esc(t)}" ${ticked.includes(t)?'checked':''} ${dis} style="width:auto" onchange="mChk()"> ${esc(t)}</label>`).join('')||'<span class="muted">No agenda checks for this meeting type.</span>';
+  $('m_aglab').textContent=c.type==='Management review'?'Management review inputs and outputs covered (clause 9.3 of each standard selected)':c.type==='H&S committee'?'Suggested agenda items covered':'Covered at the meeting';
+  mChk();
+}
+function mRedraw(){mDraw(mCur().inputs)}
+function mChk(){const c=mCur(),m=window._meet,n=m&&m.id?filesFor('meeting',m.id).length:null,w=mWarn(c,n);$('m_warn').innerHTML=c.status==='Held'?(w.length?'<div class="msg"><b>Gaps an auditor would find:</b><br>'+w.map(esc).join('<br>')+'</div>':'<div class="msg">No gaps found against the checks.</div>'):''}
+async function saveMeet(id){
+  const c=mCur();if(!$('m_date').value)return alert('Enter the date.');
+  const doc={orgId,type:c.type,date:$('m_date').value,status:c.status,myRole:$('m_role').value,standards:c.standards,chair:$('m_chair').value.trim(),attendees:$('m_att').value.trim(),topMgmt:c.topMgmt,inputs:c.inputs,decisions:c.decisions.trim(),actionsText:$('m_act').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.meets).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.meets).add(doc)}
+  log('meeting saved',doc.type+' '+doc.date);closeDlg();await load();go('meet');
+}
+
+/* Top management approval (iso_approvals): objectives and scope are submitted by staff and decided by a director */
+const isApprover=()=>me&&(me.role==='director'||me.role==='owner');
+function aText(subject){
+  if(subject==='objectives')return cache.objectives.slice().sort((a,b)=>(a.standard+a.title).localeCompare(b.standard+b.title)).map(o=>o.standard+': '+o.title+' (owner '+(o.dept||'-')+', due '+(o.due||'-')+')'+(o.kpis||[]).map(k=>'\n   KPI '+k.name+' target '+k.target+(k.unit||'')).join('')).join('\n');
+  return STANDARDS.map(s=>{const d=cache.scope.find(x=>x.id===sid(s))||{};return s+': '+(d.statement||'(blank)')+'\n   Sites: '+(d.sites||'-')+'. Exclusions: '+(d.exclusions||'none')}).join('\n');
+}
+function aHash(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return String(h)}
+function apprStrip(subject){
+  const label=subject==='objectives'?'Business objectives':'Scope';
+  const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
+  const cur=aHash(aText(subject));let msg,btn='';
+  if(!last)msg='<span class="pill open">Not yet submitted</span> Top management has not yet agreed the '+label.toLowerCase()+'.';
+  else if(last.hash!==cur)msg='<span class="pill bad">Changed since '+esc(last.status==='Approved'?'approval':'submission')+'</span> The '+label.toLowerCase()+' have been edited after the last '+(last.status==='Approved'?'approval by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn)):'submission')+'. Submit again for agreement.';
+  else if(last.status==='Pending')msg='<span class="pill open">Awaiting top management</span> Submitted by '+esc(last.byName||'')+' on '+esc(fmt(last.createdAt));
+  else if(last.status==='Approved')msg='<span class="pill done">Approved</span> by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn))+(last.comment?' — '+esc(last.comment):'');
+  else msg='<span class="pill bad">Changes requested</span> by '+esc(last.decidedName||'')+': '+esc(last.comment||'');
+  const pending=last&&last.hash===cur&&last.status==='Pending';
+  if(isApprover()&&pending)btn=`<button class="btn" onclick="decideAppr('${last.id}')">Review and decide</button>`;
+  else if(isStaff()&&!pending&&!(last&&last.hash===cur&&last.status==='Approved'))btn=`<button class="btn alt" onclick="submitAppr('${subject}')">Submit for top management agreement</button>`;
+  return `<div class="card"><b>Top management agreement: ${label}</b><div>${msg}</div><p>${btn}</p></div>`;
+}
+async function submitAppr(subject){
+  const t=aText(subject);if(!confirm('Submit the current '+subject+' to top management for agreement?'))return;
+  await db.collection(C.apps).add({orgId,subject,hash:aHash(t),snapshot:t,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
+  log('submitted for approval',subject);await load();go('cert');
+}
+function decideAppr(id){
+  const a=cache.approvals.find(x=>x.id===id);if(!a)return;
+  openDlg(`<h3>Top management agreement: ${esc(a.subject==='objectives'?'business objectives':'scope')}</h3><pre style="white-space:pre-wrap;max-height:50vh;overflow:auto;border:1px solid #ccc;padding:8px">${esc(a.snapshot)}</pre>
+  <label>Comment (needed if you ask for changes)</label><textarea id="ap_c"></textarea>
+  <div class="row"><button class="btn" onclick="saveAppr('${id}','Approved')">Agree</button><button class="btn alt" onclick="saveAppr('${id}','Changes requested')">Request changes</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveAppr(id,st){
+  const c=$('ap_c').value.trim();if(st!=='Approved'&&!c)return alert('Say what needs to change.');
+  await db.collection(C.apps).doc(id).update({status:st,comment:c,decidedBy:me.uid,decidedName:me.name||me.email,decidedOn:ts()});
+  log('approval '+st.toLowerCase(),id);closeDlg();await load();go('cert');
+}
+
 
 
 /* ---------- Clause picker (per standard) ---------- */
@@ -695,7 +808,7 @@ function kpiState(k){
 }
 function objHtml(){
   const O=cache.objectives.slice().sort((a,b)=>(a.standard||'').localeCompare(b.standard||''));
-  return `${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button></p>':''}
+  return apprStrip('objectives')+`${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button></p>':''}
   <div class="card"><table><tr><th>Standard</th><th>Objective</th><th>Owner</th><th>Due</th><th>KPIs (latest vs target)</th><th>Status</th><th></th></tr>
   ${O.map(o=>`<tr><td>${esc(o.standard)}</td><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(ukd(o.due))}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: <b>${st.l?esc(st.l.value)+esc(k.unit||''):'-'}</b> / ${esc(k.target)}${esc(k.unit||'')} <span class="pill ${st.cls}">${st.txt}</span></div>`}).join('')||'<span class="muted">None</span>'}</td><td>${esc(o.status)}</td><td><button class="btn sm alt" onclick="openObj('${o.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No objectives yet. Objectives must be measurable, monitored and planned (clause 6.2).</td></tr>'}</table></div>`;
 }
