@@ -1429,7 +1429,7 @@ async function preloadDocs(){
 }
 function openDoc(id){
   const x=id?cache.docs.find(v=>v.id===id):{type:DTYPE[0],status:'Draft',laws:[]};if(!x)return;
-  const can=isStaff(),dis=can?'':'disabled',sel=new Set(x.laws||[]);
+  const can=isStaff(),dis=can?'':'disabled',sel=new Set(x.laws||[]),cset=new Set(x.clauses||DOCCL[x.ref]||[]);
   const laws=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title)));
   openDlg(`<h3>${id?esc(x.title):'Add document'}</h3>
   <div class="row"><div><label>Reference</label><input id="d_ref" value="${esc(x.ref||'')}" ${dis}></div><div><label>Version</label><input id="d_ver" value="${esc(x.version||'')}" ${dis}></div>
@@ -1437,6 +1437,9 @@ function openDoc(id){
   <div><label>Status</label><select id="d_st" ${dis}>${DSTAT.map(k=>`<option ${x.status===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
   <label>Title</label><input id="d_t" value="${esc(x.title||'')}" ${dis}>
   <div class="row"><div><label>Owner</label><input id="d_o" value="${esc(x.owner||'')}" ${dis}></div><div><label>Issued</label><input id="d_is" type="date" value="${esc(x.issued||'')}" ${dis}></div></div>
+  <label>ISO clauses this document is evidence for</label>
+  <div class="muted">First-pass suggestions from the document title; tick or untick to correct them. These feed the evidence map.</div>
+  ${STANDARDS.map(sd=>`<details style="margin:4px 0"><summary><b>${sd}</b> <span class="muted">(${(CLMAP[sd]||[]).filter(c=>cset.has(sd+'|'+c[0])).length} ticked)</span></summary><div style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px">${(CLMAP[sd]||[]).map(c=>`<label style="display:block;font-weight:400"><input type="checkbox" class="d_cl" value="${sd}|${c[0]}" ${cset.has(sd+'|'+c[0])?'checked':''} ${dis}> ${esc(c[0])} ${esc(c[1])}</label>`).join('')}</div></details>`).join('')}
   <label>Laws this document cites or relies on (from your register)</label>
   <div style="max-height:200px;overflow:auto;border:1px solid #ccc;padding:6px">${laws.map(l=>`<label style="display:block;font-weight:400"><input type="checkbox" class="d_law" value="${l.id}" ${sel.has(l.id)?'checked':''} ${dis}> ${esc(l.title)}</label>`).join('')||'<span class="muted">Add laws to your register first.</span>'}</div>
   ${can?`<div class="card"><b>Scan this document for laws</b><div class="muted">Reads the file in your browser and compares it with your register and the horizon scan. The text is not stored.</div>
@@ -1448,7 +1451,7 @@ function openDoc(id){
 }
 async function saveDoc(id){
   const t=$('d_t').value.trim();if(!t)return alert('Enter a title.');
-  const o={orgId,ref:$('d_ref').value.trim(),version:$('d_ver').value.trim(),type:$('d_ty').value,status:$('d_st').value,title:t,owner:$('d_o').value.trim(),issued:$('d_is').value,laws:[...document.querySelectorAll('.d_law:checked')].map(c=>c.value),updatedBy:me.uid,updatedAt:ts()};
+  const o={orgId,ref:$('d_ref').value.trim(),version:$('d_ver').value.trim(),type:$('d_ty').value,status:$('d_st').value,title:t,owner:$('d_o').value.trim(),issued:$('d_is').value,laws:[...document.querySelectorAll('.d_law:checked')].map(c=>c.value),clauses:[...document.querySelectorAll('.d_cl:checked')].map(c=>c.value),updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.docs).doc(id).update(o);else await db.collection(C.docs).add(Object.assign(o,{createdBy:me.uid,createdAt:ts()}));
   log('document saved',t);closeDlg();await load();legalTab='docs';go('legal');
 }

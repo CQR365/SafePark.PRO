@@ -22,7 +22,7 @@ Kept 30 Nov 2026 so the list survives between sessions. Nothing here has been ap
 Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), client questionnaires (?c=) and evidence requests (?r=); audit briefs per audit; audit programme (three-year, fixed months for Head Office Jan, Dive Feb, Vessels Apr, nine process audits, second visit for Dive and Vessels); roles and responsibilities (5.3) questions and process audit; vessel register with one-click load of the nine CrewSmart vessels; client questionnaires and customer satisfaction counters; monthly checks counter; setup checklist with % counter; three draft objectives (load button), readings screen, hours and incidents entry (AFR = injuries x 100,000 / hours, rolling 12 months, target 4.2), client score feeding its KPI; evidence map by clause with first-pass policy-to-clause mapping (`DOCCL` in isohub.html).
 
 ## Still to do
-- Review the first-pass policy-to-clause mapping (`DOCCL`); add a clause picker to each document so it can be edited in the app.
+- Review the first-pass policy-to-clause mapping: each document now has a clause picker (Legal > Documents > Open), so correct the ticks there. Saving a document stores its clauses.
 - Send the Head Office, Dive and Vessels department names exactly as used so the fixed months match (match is on "office", "dive", "vessel"/"marine").
 - Add the other boats not on CrewSmart with + Add vessel. WBC3 is not tracked specially (Stephen, 30 Nov 2026: will review what is needed); use each vessel's certification and due date fields.
 - Confirm the diving wording on the Intertek scope record (diving is inside scope and audited by Intertek, per Stephen).
