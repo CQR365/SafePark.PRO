@@ -1319,7 +1319,7 @@ function vesselOptions(){return '<option value=""></option>'+(cache.vessels||[])
 function vesselsHtml(){
   const V=(cache.vessels||[]).slice().sort((a,b)=>(a.dept||'').localeCompare(b.dept||'')||a.name.localeCompare(b.name));
   return `<div class="card"><h3 style="margin-top:0">Vessels</h3><p class="muted">Every vessel the system covers, including the dive team's boats and any other boats. Pick the vessel when raising a request, finding or question set.</p>
-  <p><button class="btn" onclick="openVessel()">+ Add vessel</button></p>
+  <p><button class="btn" onclick="openVessel()">+ Add vessel</button> <button class="btn alt" onclick="loadCsVessels()">Load the 9 CrewSmart vessels</button></p>
   <table><tr><th>Vessel</th><th>Team</th><th>Type</th><th>Certification</th><th>Survey or certificate due</th><th>Status</th><th></th></tr>
   ${V.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.dept||'')}</td><td>${esc(v.type||'')}</td><td>${esc(v.regime||'')}${v.notes?'<div class="muted">'+esc(v.notes)+'</div>':''}</td><td>${esc(v.due?ukd(v.due):'')}</td><td>${esc(v.status||'Active')}</td><td><button class="btn sm alt" onclick="openVessel('${v.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No vessels yet.</td></tr>'}</table></div>`;
 }
@@ -1334,6 +1334,14 @@ function openVessel(id){
   <div><label>Status</label><select id="ve_s">${['Active','Laid up','Sold or removed'].map(x=>`<option ${(v.status||'Active')===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
   <label>Notes (certificate details, who operates it)</label><textarea id="ve_no">${esc(v.notes||'')}</textarea>
   <div class="row"><button class="btn" onclick="saveVessel('${id||''}')">Save</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+const CSV9=['Aileen M','GSS Safety Boat 1','Laura M','Leanne P','Martine P','Megan M','Mena C of Rhu','Morag M','Sandy M'];
+async function loadCsVessels(){
+  const have=(cache.vessels||[]).map(x=>x.name.toLowerCase()),add=CSV9.filter(n=>!have.includes(n.toLowerCase()));
+  if(!add.length)return alert('All nine are already in the list.');
+  if(!confirm('Add '+add.length+' vessels? Open each one afterwards to set its team, type and certification.'))return;
+  for(const n of add)await db.collection(C.vessels).add({orgId,name:n,dept:'',type:n==='GSS Safety Boat 1'?'Tender or small craft':'Workboat',regime:VREG[3],due:'',status:'Active',notes:'From CrewSmart',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  log('CrewSmart vessels loaded',String(add.length));await load();go('setup');
 }
 async function saveVessel(id){
   const n=$('ve_n').value.trim();if(!n)return alert('Enter the vessel name.');
