@@ -3,7 +3,7 @@
 Kept 30 Nov 2026 so the list survives between sessions. Nothing here has been applied to the live project.
 
 ## Deployment (do together, at the end)
-1. Write and apply Firestore and Storage rules from `iso/FIRESTORE-RULES-LOG.md` (rows 1 to 23, Storage S1 and S2).
+1. Write and apply Firestore and Storage rules from `iso/FIRESTORE-RULES-LOG.md` (rows 1 to 26, Storage S1, S2, S3 and the new request-upload rule S4 described in the log).
 2. Enable Email/Password sign-in in Firebase Auth.
 3. Create the first `iso_orgs` and `iso_members` documents by hand (owner for Stephen only; respondents do not need accounts).
 4. Merge the `iso-module` branch so the weekly horizon sync workflow can run, then run it once by hand.
@@ -18,14 +18,20 @@ Kept 30 Nov 2026 so the list survives between sessions. Nothing here has been ap
 - Re-tag the ISM Code and MARPOL entries as International; add links for the Nigerian NESREA and EIA Acts.
 - Agree context and interested parties, scope and objectives with top management (in that order).
 
-## Build still to do
-- Same emailed-link method for evidence requests (`iso_requests`), and optionally for top management agreement of objectives, scope and context (typed name and date recorded).
-- Simplify navigation for a single full user; no "my tasks" page is needed because respondents use emailed links.
-- Automatic emails (send on submit, reminders when overdue) need an email service: Firebase Trigger Email extension, which requires the Blaze plan. Until then the button opens your own mail app.
-- Evidence map by clause.
-- Setup progress checklist.
-- Email reminders and notifications.
-- User admin (members and roles).
-- Read-only view for the certification body auditor (printed CB summary works now; a guest link is optional).
-- Automatic weekly document scan (needs a decision on where text is held).
-- Optional per-organisation horizon scanning.
+## Built and pushed to `iso-module` (30 Nov 2026), all untested against live Firebase
+Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), client questionnaires (?c=) and evidence requests (?r=); audit briefs per audit; audit programme (three-year, fixed months for Head Office Jan, Dive Feb, Vessels Apr, nine process audits, second visit for Dive and Vessels); roles and responsibilities (5.3) questions and process audit; vessel register with one-click load of the nine CrewSmart vessels; client questionnaires and customer satisfaction counters; monthly checks counter; setup checklist with % counter; three draft objectives (load button), readings screen, hours and incidents entry (AFR = injuries x 100,000 / hours, rolling 12 months, target 4.2), client score feeding its KPI; evidence map by clause with first-pass policy-to-clause mapping (`DOCCL` in isohub.html).
+
+## Still to do
+- Review the first-pass policy-to-clause mapping (`DOCCL`); add a clause picker to each document so it can be edited in the app.
+- Send the Head Office, Dive and Vessels department names exactly as used so the fixed months match (match is on "office", "dive", "vessel"/"marine").
+- Tell me which of the nine vessels is the WBC3 dive boat, and add the other boats not on CrewSmart.
+- Confirm the diving wording on the Intertek scope record (diving is inside scope and audited by Intertek, per Stephen).
+- Agree objectives, scope and context with Jamie (draft objectives are loaded by a button in Certification > Objectives).
+- Enter last year's AFR hours and injuries, and first client questionnaire results, so KPIs show readings.
+- Small fix: CB view reads "1 issues".
+- Simplify navigation for a single full user; search and filter on long tables; friendlier messages when a save fails.
+- Optional emailed-link agreement for Jamie (typed name and date) on objectives, scope and context.
+- Automatic emails and reminders need an email service (Firebase Trigger Email extension, Blaze plan); until then the button opens your own mail app.
+- User admin (members and roles); read-only view for the CB auditor (printed CB summary works now).
+- Automatic weekly document scan (needs a decision on where text is held); optional per-organisation horizon scanning.
+- Overall CSS review before launch.
