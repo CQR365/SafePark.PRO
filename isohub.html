@@ -543,6 +543,11 @@ const QBANK=[
  ..._c('4.3','Is the scope of the management system known to you, and does your work fall inside it?','all',false),
  ..._c('5.2','Do you know where the policy is, and can you explain what it means for your work?','all',false),
  ..._c('5.3','Are your roles, responsibilities and authorities written down and understood by your team?'),
+ ..._c('5.3','Who covers each key role in your area when the holder is away, and is that cover written down?'),
+ ..._c('5.3','Is it clear who can stop work, approve risk assessments and sign off documents in your area, and is that written down?'),
+ ..._c('5.3','Do the roles named in policies and procedures match the roles people actually hold today?'),
+ {std:'ISO 14001',cl:'5.3',sc:'all',ev:true,t:'Is someone named as responsible for environmental matters in your area (spills, waste, fuel), and do they know it?'},
+ {std:'ISO 45001',cl:'5.3',sc:'all',ev:true,t:'Are the people responsible for health and safety in your area named, including emergency roles, and do your workers know who they are?'},
  ..._c('7.2','Are training, qualification and competence records held for everyone doing work that affects the system?'),
  ..._c('7.3','Are your people aware of the policy, their contribution and the consequence of not conforming?','all',false),
  ..._c('7.5.3','Are the controlled documents you use current, and are old versions withdrawn?'),
@@ -615,6 +620,7 @@ const BRIEFS={
  'Environmental aspects and impacts':{who:'dept',what:'Whether the environmental aspects of your activities are identified and the significant ones are controlled.',need:'Tell us how your work affects the environment (fuel, oil, waste, discharge, energy) and what controls you apply.',ready:['Aspects and impacts register entries for your area','Waste and fuel records','Spill kit checks']},
  'Hazard identification and risk assessment':{who:'dept',what:'Whether hazards are identified and risks assessed for all your activities, including non-routine work.',need:'Show the current risk assessments for your main activities and how changes are assessed.',ready:['Current risk assessments for your main tasks','A recent change assessed for safety','Examples of controls applied']},
  'Emergency preparedness and drills':{who:'dept',what:'Whether emergency arrangements are in place and tested (fire, abandon ship, man overboard, medical, spill).',need:'Dates and records of drills and tests, and what was learned.',ready:['Drill records and dates','Emergency equipment checks','Actions from the last drill']},
+ 'Roles and responsibilities':{who:'you',what:'Whether roles, responsibilities and authorities (clause 5.3) are defined, current and match what people actually do, including cover for key roles.',need:'Done by the auditor against the roles and responsibilities matrix, the organisation chart, key appointments and the policies.',ready:['Roles and responsibilities matrix','Organisation chart and key appointments (DPA, competent person)','Cover arrangements for key roles']},
  'Incident investigation and corrective actions':{who:'you',what:'Whether incidents and near misses are investigated and their corrective actions are closed (ISO 45001 clause 10.2).',need:'Done by the auditor from the incident log, investigation reports and the actions register.',ready:['Incident and near miss log','Investigation reports','Actions register with closure dates']},
  'Worker consultation and participation':{who:'dept',what:'How workers are consulted and involved in health and safety.',need:'Show how your people raise concerns and are consulted, with recent records.',ready:['Toolbox talk or safety meeting records','How concerns are reported and answered','Safety observations']}};
 const briefFor=t=>BRIEFS[t||'']||BRIEFS[''];
@@ -1135,7 +1141,8 @@ async function autoProg(){
    ['Hazard identification and risk assessment','Hazards identified and risks assessed, including non-routine work (45001 clause 6.1.2)',5,[S45],[S45+'|6.1.2.1',S45+'|6.1.2.2',S45+'|8.1.2']],
    ['Emergency preparedness and drills','Emergency arrangements and drills, especially on the vessels (14001 and 45001 clause 8.2)',6,[S14,S45],[S14+'|8.2',S45+'|8.2']],
    ['Incident investigation and corrective actions','Incidents investigated and corrective actions closed (45001 clause 10.2)',7,[S45],[S45+'|10.2']],
-   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',8,[S45],[S45+'|5.4']]];
+   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',8,[S45],[S45+'|5.4']],
+   ['Roles and responsibilities','Roles, responsibilities and authorities defined, current and matching practice (clause 5.3, all three standards)',9,STANDARDS.slice(),[S9+'|5.3',S14+'|5.3',S45+'|5.3']]];
   [1,2,3].forEach(y=>PROC.forEach(pr=>{
     if(all.some(x=>x.topic===pr[0]&&x.year===y))return;
     const m=calM(y,pr[2]);
@@ -1146,7 +1153,7 @@ async function autoProg(){
     const m=calM(y,/dive/i.test(d.name)?9:11);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   if(!n)return alert('Everything is already planned in each year.');
-  if(!confirm('Create '+n+' audits: each department once a year, plus eight process audits each year (purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Head Office is planned for January, Dive for February and Vessels for April; the rest are spread through the other months. Existing items are left alone and you can edit each one afterwards.'))return;
+  if(!confirm('Create '+n+' audits: each department once a year, plus nine process audits each year (roles and responsibilities, purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Head Office is planned for January, Dive for February and Vessels for April; the rest are spread through the other months. Existing items are left alone and you can edit each one afterwards.'))return;
   await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
 }
 async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
