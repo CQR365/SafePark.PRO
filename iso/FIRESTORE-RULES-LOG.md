@@ -30,6 +30,8 @@ Last updated: 30 Nov 2026
 | 12 | `iso_horizon/latest` | Horizon scan results shared to ISO users | any signed-in ISO user | no client writes: written by the GitHub sync job through the Admin SDK, which bypasses rules | BUILT (isohub.html v0.1) |
 | 13 | `iso_activity/{id}` (orgId) | Audit trail of who changed what and when | admin; auditor | create only by members; no update or delete | BUILT (isohub.html v0.1) |
 | 14 | `iso_horizon_ack/{orgId}` | Which horizon items each organisation has reviewed (map keyed by normalised item name) | members of the org | staff of the org (set with merge) | BUILT (isohub.html v0.1) |
+| 15 | `iso_objectives/{id}` (orgId, standard) | Business objectives with embedded KPIs and readings | members of the org | auditor; admin; owner (create, update) | BUILT (isohub.html v0.2) |
+| 16 | `iso_programme/{id}` (orgId) | Three-year audit programme items, plus one cycle doc `{orgId}_cycle` (kind 'cycle', set/merge) | members of the org | staff of the org (create, update, delete) | BUILT (isohub.html v0.2) |
 
 ## Existing paths the module may read (confirm they already permit this)
 - `horizon/{doc}` in the existing SafeMarine state collection (weekly scan output). If the ISO module reads it directly, the existing rule must allow ISO users to read it. Preferred: the scan also writes to `iso_horizon` so no existing rule is touched.
@@ -74,3 +76,4 @@ Separate audit plan and report generators, other standards' layers, email remind
 - 30 Nov 2026: legal register and library screens added; `iso_legal_register` (create, update, delete) and `iso_legal_library` (read all, batch write by owner) now in use; role `owner` added.
 - 30 Nov 2026: Certification tab added; `iso_scope` (set/merge) and `iso_audits` (create, update) now in use; evidence `parentType` `audit` added.
 - 30 Nov 2026: Horizon tab added; `iso_horizon/latest` read by ISO users, `iso_horizon_ack/{orgId}` (set/merge by staff) added as row 14; sync script and workflow added.
+- 30 Nov 2026: Objectives and KPIs (`iso_objectives`) and the three-year audit programme (`iso_programme`) added as rows 15 and 16; `iso_audits` documents now also carry `dept` and `programmeId`; the programme can raise an internal audit (create in `iso_audits`, update in `iso_programme`).

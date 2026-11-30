@@ -78,12 +78,12 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const MAX_MB=25;
 let HZ=null,HZACK={},hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -124,8 +124,8 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au};
+    const [r,f,a,e,d,l,sc,au,ob,pg]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
@@ -430,7 +430,7 @@ const RSTAT=['Not checked','Ready','Gap','Not applicable'];
 const sid=std=>orgId+'_'+std.replace(/\s/g,'');
 function renderCert(){
   const t=(k,n)=>`<button class="btn ${certTab===k?'':'alt'}" onclick="certTab='${k}';renderCert()">${n}</button> `;
-  $('main').innerHTML=`<p>${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}</p>`+(certTab==='scope'?scopeHtml():auditsHtml());
+  $('main').innerHTML=`<p>${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}</p>`+({scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml}[certTab]||scopeHtml)();
 }
 function scopeHtml(){
   const can=isStaff();
@@ -449,8 +449,8 @@ async function saveScope(std){
 function auditsHtml(){
   const A=cache.audits.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   return `${isStaff()?'<p><button class="btn" onclick="openAudit()">+ New audit or stage</button></p>':''}
-  <div class="card"><table><tr><th>Stage</th><th>Date</th><th>Standards</th><th>Lead</th><th>Status</th><th>Decision</th><th></th></tr>
-  ${A.map(a=>`<tr><td>${esc(a.stage)}</td><td>${esc(ukd(a.date))}</td><td>${esc((a.standards||[]).join(', '))}</td><td>${esc(a.lead||'')}</td><td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td><td>${esc(a.stage==='Stage 2'||a.stage==='Recertification'?(a.decision||'Pending'):'')}</td><td><button class="btn sm alt" onclick="openAudit('${a.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No audits yet. A usual path is Stage 1, then Stage 2, then surveillance.</td></tr>'}</table></div>`;
+  <div class="card"><table><tr><th>Stage</th><th>Date</th><th>Standards</th><th>Department</th><th>Lead</th><th>Status</th><th>Decision</th><th></th></tr>
+  ${A.map(a=>`<tr><td>${esc(a.stage)}</td><td>${esc(ukd(a.date))}</td><td>${esc((a.standards||[]).join(', '))}</td><td>${esc(a.dept||'')}</td><td>${esc(a.lead||'')}</td><td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td><td>${esc(a.stage==='Stage 2'||a.stage==='Recertification'?(a.decision||'Pending'):'')}</td><td><button class="btn sm alt" onclick="openAudit('${a.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No audits yet. A usual path is Stage 1, then Stage 2, then surveillance.</td></tr>'}</table></div>`;
 }
 function liveChecks(stds){
   const L=cache.legal,ev=L.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length;
@@ -469,6 +469,7 @@ function openAudit(id){
   <div><label>Date</label><input id="au_date" type="date" value="${esc(a.date||'')}" ${dis}></div>
   <div><label>Status</label><select id="au_status" ${dis}>${ASTATUS.map(x=>`<option ${a.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
   <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Department audited (departmental audits)</label><select id="au_dept" ${dis}><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${a.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
   <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
   <div id="au_s1">${liveChecks()}<label>Stage 1 readiness (documentation and preparedness for Stage 2)</label>
@@ -490,9 +491,92 @@ async function saveAudit(id){
   const standards=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value);
   if(!standards.length||!$('au_date').value)return alert('Choose a date and at least one standard.');
   const ready={};READY.forEach(r=>{ready[r.id]={s:$('rs_'+r.id).value,n:$('rn_'+r.id).value.trim()}});
-  const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
+  const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,dept:$('au_dept').value,lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
   if(id)await db.collection(C.audits).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.audits).add(doc)}
   log('audit saved',doc.stage);closeDlg();await load();certTab='audits';go('cert');
+}
+
+
+/* ---------- Objectives and KPIs (iso_objectives) and the three-year audit programme (iso_programme) ---------- */
+const OSTAT=['Planned','On track','At risk','Achieved','Dropped'];
+const PTYPE=['Departmental audit','Internal audit (system)','Process audit'];
+function kpiState(k){
+  const r=(k.readings||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));const l=r[r.length-1];
+  if(!l||k.target===''||k.target==null||isNaN(+k.target))return {l,txt:l?'No target':'No readings',cls:''};
+  const ok=k.dir==='max'?+l.value<=+k.target:+l.value>=+k.target;return {l,txt:ok?'On target':'Off target',cls:ok?'done':'open'};
+}
+function objHtml(){
+  const O=cache.objectives.slice().sort((a,b)=>(a.standard||'').localeCompare(b.standard||''));
+  return `${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button></p>':''}
+  <div class="card"><table><tr><th>Standard</th><th>Objective</th><th>Owner</th><th>Due</th><th>KPIs (latest vs target)</th><th>Status</th><th></th></tr>
+  ${O.map(o=>`<tr><td>${esc(o.standard)}</td><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(ukd(o.due))}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: <b>${st.l?esc(st.l.value):'-'}${esc(k.unit||'')}</b> / ${esc(k.target)}${esc(k.unit||'')} <span class="pill ${st.cls}">${st.txt}</span></div>`}).join('')||'<span class="muted">None</span>'}</td><td>${esc(o.status)}</td><td><button class="btn sm alt" onclick="openObj('${o.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No objectives yet. Objectives must be measurable, monitored and planned (clause 6.2).</td></tr>'}</table></div>`;
+}
+function openObj(id){
+  const o=id?cache.objectives.find(x=>x.id===id):{standard:'ISO 9001',status:'Planned',kpis:[]};if(!o)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  const kr=(o.kpis||[]).concat(can?[{},{}]:[]).map((k,i)=>`<tr><td><input id="k_n${i}" value="${esc(k.name||'')}" ${dis}></td><td><input id="k_u${i}" value="${esc(k.unit||'')}" ${dis} style="min-width:50px"></td><td><input id="k_t${i}" value="${esc(k.target??'')}" ${dis} style="min-width:60px"></td><td><select id="k_d${i}" ${dis}><option value="min" ${k.dir!=='max'?'selected':''}>at least</option><option value="max" ${k.dir==='max'?'selected':''}>at most</option></select></td><td>${(k.readings||[]).slice(-3).map(r=>esc(ukd(r.date))+': '+esc(r.value)).join('<br>')}</td><td><input id="k_v${i}" type="number" step="any" placeholder="new reading" ${dis} style="min-width:90px"></td></tr>`).join('');
+  window._obj=o;
+  openDlg(`<h3>${id?'Objective':'New objective'}</h3>
+  <div class="row"><div><label>Standard</label><select id="o_std" ${dis}>${STANDARDS.map(x=>`<option ${o.standard===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Owner department</label><select id="o_dept" ${dis}><option value=""></option>${cache.depts.map(d=>`<option ${o.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Due</label><input id="o_due" type="date" value="${esc(o.due||'')}" ${dis}></div>
+  <div><label>Status</label><select id="o_st" ${dis}>${OSTAT.map(x=>`<option ${o.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label>Objective</label><input id="o_t" value="${esc(o.title||'')}" ${dis}>
+  <label>What will be done, resources, who is responsible, how results are evaluated</label><textarea id="o_plan" ${dis}>${esc(o.plan||'')}</textarea>
+  <label>KPIs (add readings over time)</label><div style="overflow:auto"><table><tr><th>KPI</th><th>Unit</th><th>Target</th><th>Direction</th><th>Recent readings</th><th>Add reading</th></tr>${kr}</table></div>
+  <div class="row">${can?`<button class="btn" onclick="saveObj('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveObj(id){
+  const o=window._obj||{},today=new Date().toISOString().slice(0,10),kpis=[];
+  for(let i=0;$('k_n'+i);i++){const n=$('k_n'+i).value.trim();if(!n)continue;
+    const old=(o.kpis||[])[i]||{},rd=(old.readings||[]).slice(),v=$('k_v'+i).value;if(v!=='')rd.push({date:today,value:+v,by:me.uid});
+    kpis.push({name:n,unit:$('k_u'+i).value.trim(),target:$('k_t'+i).value.trim(),dir:$('k_d'+i).value,readings:rd})}
+  if(!$('o_t').value.trim())return alert('Enter the objective.');
+  const doc={orgId,standard:$('o_std').value,dept:$('o_dept').value,due:$('o_due').value,status:$('o_st').value,title:$('o_t').value.trim(),plan:$('o_plan').value.trim(),kpis,updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.objectives).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.objectives).add(doc)}
+  log('objective saved',doc.title);closeDlg();await load();certTab='obj';go('cert');
+}
+/* Audit programme: cycle start date (doc {orgId}_cycle, kind 'cycle') and items per year 1-3 */
+let progYear=1;
+const cyc=()=>cache.programme.find(x=>x.kind==='cycle')||{};
+const items=()=>cache.programme.filter(x=>x.kind!=='cycle');
+function yearLabel(y){const c=cyc().start;if(!c)return 'Year '+y;const d=new Date(c);const a=new Date(d);a.setFullYear(d.getFullYear()+y-1);const b=new Date(d);b.setFullYear(d.getFullYear()+y);b.setDate(b.getDate()-1);return `Year ${y} (${ukd(a.toISOString().slice(0,10))} to ${ukd(b.toISOString().slice(0,10))})`}
+function itemState(it){const a=it.auditId&&cache.audits.find(x=>x.id===it.auditId);if(!a)return {t:'Planned',c:'open'};return a.status==='Closed'||a.status==='Reported'?{t:'Completed',c:'done'}:{t:'Audit raised',c:'open'}}
+function progHtml(){
+  const can=isStaff(),all=items(),yr=all.filter(x=>x.year===progYear).sort((a,b)=>(a.planned||'').localeCompare(b.planned||''));
+  const cov=cache.depts.map(d=>`<tr><td>${esc(d.name)}</td>${[1,2,3].map(y=>{const n=all.filter(x=>x.dept===d.name&&x.year===y).length;return `<td>${n||'<span class="muted">-</span>'}</td>`}).join('')}<td>${all.some(x=>x.dept===d.name)?'':'<span class="pill open">Not yet planned</span>'}</td></tr>`).join('');
+  return `<div class="card"><div class="row"><div><label>Certification cycle start (date of certificate issue)</label><input id="cy_s" type="date" value="${esc(cyc().start||'')}" ${can?'':'disabled'}></div>${can?`<div><button class="btn sm" onclick="saveCycle()">Save cycle start</button></div>`:''}</div>
+  <p>${[1,2,3].map(y=>`<button class="btn ${progYear===y?'':'alt'} sm" onclick="progYear=${y};renderCert()">Year ${y}</button> `).join('')}</p><h3 style="margin-top:0">${esc(yearLabel(progYear))}</h3>
+  ${can?'<p><button class="btn" onclick="openProg()">+ Add to programme</button></p>':''}
+  <table><tr><th>Planned</th><th>Type</th><th>Department</th><th>Standards</th><th>Auditor</th><th>Status</th><th></th></tr>
+  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}</td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
+  <div class="card"><h3 style="margin-top:0">Coverage across the cycle (audits planned per department)</h3><table><tr><th>Department</th><th>Year 1</th><th>Year 2</th><th>Year 3</th><th></th></tr>${cov||'<tr><td colspan="5" class="muted">Add departments in Setup.</td></tr>'}</table></div>`;
+}
+async function saveCycle(){const v=$('cy_s').value;if(!v)return alert('Choose a date.');
+  await db.collection(C.programme).doc(orgId+'_cycle').set({orgId,kind:'cycle',start:v,updatedBy:me.uid,updatedAt:ts()},{merge:true});log('audit cycle start set',v);await load();certTab='prog';go('cert')}
+function openProg(id){
+  const it=id?cache.programme.find(x=>x.id===id):{year:progYear,type:PTYPE[0],standards:[]};if(!it)return;
+  openDlg(`<h3>${id?'Programme item':'Add to programme'}</h3>
+  <div class="row"><div><label>Year</label><select id="p_y">${[1,2,3].map(y=>`<option value="${y}" ${it.year===y?'selected':''}>${esc(yearLabel(y))}</option>`).join('')}</select></div><div><label>Planned month</label><input id="p_m" type="month" value="${esc(it.planned||'')}"></div></div>
+  <div class="row"><div><label>Type</label><select id="p_t">${PTYPE.map(x=>`<option ${it.type===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Department</label><select id="p_d"><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${it.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
+  <p><label>Standards</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="p_s" value="${x}" ${(it.standards||[]).includes(x)?'checked':''} style="width:auto"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div></div>
+  <label>Criteria and focus (processes, risk, results of previous audits)</label><textarea id="p_f">${esc(it.focus||'')}</textarea>
+  <div class="row"><button class="btn" onclick="saveProg('${id||''}')">Save</button>${id?`<button class="btn alt" onclick="delProg('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveProg(id){
+  const standards=[...document.querySelectorAll('.p_s:checked')].map(x=>x.value);if(!standards.length)return alert('Choose at least one standard.');
+  const doc={orgId,year:+$('p_y').value,planned:$('p_m').value,type:$('p_t').value,dept:$('p_d').value,standards,auditor:$('p_a').value.trim(),focus:$('p_f').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.programme).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.programme).add(doc)}
+  progYear=doc.year;log('programme item saved',doc.dept||'whole system');closeDlg();await load();certTab='prog';go('cert');
+}
+async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
+async function raiseAudit(pid){
+  const it=cache.programme.find(x=>x.id===pid);if(!it)return;
+  const date=it.planned?it.planned+'-01':new Date().toISOString().slice(0,10);
+  const ref=await db.collection(C.audits).add({orgId,stage:'Internal audit',date,status:'Planned',standards:it.standards||[],dept:it.dept||'',lead:it.auditor||'',team:'',objectives:it.focus||'',ready:{},outcome:'',decision:'Pending',programmeId:pid,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  await db.collection(C.programme).doc(pid).update({auditId:ref.id});
+  log('audit raised from programme',it.dept||'whole system');await load();certTab='audits';go('cert');openAudit(ref.id);
 }
 
 /* ---------- Horizon scan feed (iso_horizon/latest, written weekly by scripts/iso-horizon-sync.mjs) ---------- */
