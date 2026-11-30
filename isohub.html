@@ -324,7 +324,7 @@ async function loadLibrary(){
 async function renderLegal(){
   const lib=await loadLibrary();
   const tab=(k,t)=>`<button class="btn ${legalTab===k?'':'alt'}" onclick="legalTab='${k}';renderLegal()">${t}</button> `;
-  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}</p>`;
+  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}${me.role==='owner'&&legalTab==='register'?'<button class="btn alt sm" onclick="preloadRegister()">Load GSSP register</button>':''}</p>`;
   h+=legalTab==='register'?legalRegisterHtml():legalLibraryHtml(lib);
   $('main').innerHTML=h;
 }
@@ -397,6 +397,21 @@ async function saveLegal(id){
 async function removeLaw(id){
   if(!confirm('Remove this law from your register?'))return;
   await db.collection(C.legal).doc(id).delete();log('law removed',id);closeDlg();await load();go('legal');
+}
+async function preloadRegister(){
+  const lib=await loadLibrary();let P=[];
+  try{P=await (await fetch('iso/gssp-register-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
+  const have=new Set(cache.legal.map(l=>l.libraryId));
+  const todo=P.filter(p=>!have.has(p.libraryId)&&lib.some(x=>x.id===p.libraryId));
+  if(!todo.length)return alert('Nothing to load: every entry is already in your register.');
+  if(!confirm('Add '+todo.length+' laws to your register with their evaluations and evidence? Existing entries are not changed.'))return;
+  for(let i=0;i<todo.length;i+=400){
+    const b=db.batch();
+    todo.slice(i,i+400).forEach(p=>{const x=lib.find(l=>l.id===p.libraryId);
+      b.set(db.collection(C.legal).doc(),{orgId,libraryId:x.id,title:x.title,category:x.category||'',jurisdiction:x.jurisdiction||'',regulator:x.regulator||'',url:x.url||'',summary:p.summary||x.summary||'',standards:x.standards||[],custom:false,evaluation:p.evaluation,owner:'',evidenceText:p.evidenceText||'',notes:p.notes||'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()})});
+    await b.commit();
+  }
+  log('register pre-loaded',todo.length+' laws');await load();go('legal');
 }
 async function seedLibrary(){
   if(!confirm('Publish '+LIB.length+' seed entries to the shared library?'))return;

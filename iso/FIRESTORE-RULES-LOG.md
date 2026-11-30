@@ -81,3 +81,4 @@ Separate audit plan and report generators, other standards' layers, email remind
 - 30 Nov 2026: Providers tab added: `iso_providers` (row 17); evidence `parentType` `provider` added (same Storage path S1).
 - 30 Nov 2026: clause lists added (no new collections): `iso_audits` and `iso_programme` documents carry `clauses` (array of 'ISO 9001|8.4.2'); `iso_findings` documents carry optional `auditId`. Audit plan and report are generated in the browser (print or save as PDF); nothing new is written or stored for them.
 
+- 30 Nov 2026: "Load GSSP register" (owner only) batch-creates `iso_legal_register` docs (up to 400 per batch) from `iso/gssp-register-preload.json`; it only creates, never overwrites. Uses the same create rule as row 11.
