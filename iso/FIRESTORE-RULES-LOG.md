@@ -34,6 +34,7 @@ Last updated: 30 Nov 2026
 | 16 | `iso_programme/{id}` (orgId) | Three-year audit programme items, plus one cycle doc `{orgId}_cycle` (kind 'cycle', set/merge) | members of the org | staff of the org (create, update, delete) | BUILT (isohub.html v0.2) |
 | 17 | `iso_providers/{id}` (orgId, status) | External providers register (suppliers, subcontractors, self-employed, chartered-in or hired equipment) with evaluation, review date and certificates | members of the org | staff of the org (create, update) | BUILT (isohub.html v0.3) |
 | 18 | `iso_horizon_reviews/{id}` (orgId) | Append-only log of horizon reviews and what was updated in GSSP | members of the org | staff create only; no update or delete | BUILT (isohub.html) |
+| 19 | `iso_documents/{id}` (orgId) | GSSP controlled-document register, linked to the laws each cites | members of the org | staff create, update, delete | BUILT (isohub.html) |
 
 ## Existing paths the module may read (confirm they already permit this)
 - `horizon/{doc}` in the existing SafeMarine state collection (weekly scan output). If the ISO module reads it directly, the existing rule must allow ISO users to read it. Preferred: the scan also writes to `iso_horizon` so no existing rule is touched.
@@ -84,3 +85,4 @@ Separate audit plan and report generators, other standards' layers, email remind
 
 - 30 Nov 2026: "Load GSSP register" (owner only) batch-creates `iso_legal_register` docs (up to 400 per batch) from `iso/gssp-register-preload.json`; it only creates, never overwrites. Uses the same create rule as row 11.
 - 30 Nov 2026: `iso_horizon_reviews/{id}` added (18): append-only log of each horizon review (orgId, name, status, finding, scanned, reviewedOn, outcome, updated, note, by, byName, at). Read: members of the org. Create: staff of the org. No update or delete (the log is a record). Queried by `orgId`. `iso_horizon_ack/{orgId}` is still written on each review (latest-state flag only).
+- 30 Nov 2026: `iso_documents/{id}` added (19): GSSP controlled-document register (orgId, ref, title, type, version, status Draft/In force/Withdrawn, owner, issued, laws[] = `iso_legal_register` doc ids). Read: members of the org. Create, update, delete: staff of the org. Evidence `parentType` 'document' for files (Storage path unchanged, S1/S2 cover it).
