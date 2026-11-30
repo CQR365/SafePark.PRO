@@ -155,6 +155,7 @@ function dash(){
     <div class="kpi"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
     <div class="kpi"><b>${toReview.length}</b>answers to review</div>
     <div class="kpi"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
+    <div class="kpi"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
     <div class="kpi"><b>${openF.length}</b>open findings</div>
     <div class="kpi"><b>${openA.length}</b>open actions</div>
     <div class="kpi"><b style="color:var(--bad)">${late.length}</b>actions overdue</div></div>
@@ -333,7 +334,7 @@ function evalPill(e){return `<span class="pill ${e==='Compliant'||e==='Not appli
 function legalRegisterHtml(){
   const L=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(b.title));
   const today=new Date().toISOString().slice(0,10);
-  return `<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
+  return legStrip()+`<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
   ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}${hzFlag(l.title)}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
   <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
 }
@@ -581,6 +582,14 @@ function qStats(S){
 }
 function qBar(label,v){return `<div style="margin:4px 0"><b>${v}%</b> ${label}<div style="background:#ddd;height:8px;border-radius:4px"><div style="background:#222;height:8px;width:${v}%;border-radius:4px"></div></div></div>`}
 function qStrip(S){const x=qStats(S);return `<div class="card"><b>Where we are</b> <span class="muted">(${x.a} of ${x.t} applicable questions answered)</span>${qBar('answered',x.ansP)}${qBar('conforming (answered and evidenced)',x.conP)}${qBar('of evidence-expected questions have a file attached',x.evP)}</div>`}
+function legStats(){
+  const L=cache.legal,t=L.filter(l=>l.evaluation!=='Not applicable'),p=(x,y)=>y?Math.round(100*x/y):0;
+  const ev=t.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length,
+    evi=t.filter(l=>(l.evidenceText||'').trim()||filesFor('legal',l.id).length).length,
+    ok=t.filter(l=>l.evaluation==='Compliant').length;
+  return{n:t.length,evP:p(ev,t.length),eviP:p(evi,t.length),okP:p(ok,t.length)};
+}
+function legStrip(){const x=legStats();return `<div class="card"><b>Legal register: where we are</b> <span class="muted">(${x.n} applicable laws)</span>${qBar('evaluated',x.evP)}${qBar('with evidence recorded',x.eviP)}${qBar('compliant',x.okP)}</div>`}
 const qSets=()=>mine(cache.sets||[]);
 function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
