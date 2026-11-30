@@ -77,18 +77,19 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const MAX_MB=25;
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[]};
+let LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{if(!d)return'';const x=d.toDate?d.toDate():new Date(d);return isNaN(x)?'':x.toLocaleDateString('en-GB')};
 const ukd=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(v||'')};
 const ref=p=>{const d=new Date();return p+'-'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,5).toUpperCase()};
-const isStaff=()=>me&&(me.role==='auditor'||me.role==='admin');
+const isStaff=()=>me&&(me.role==='auditor'||me.role==='admin'||me.role==='owner');
 const myDepts=()=>(me&&me.departments)||[];
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
 
@@ -122,18 +123,18 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d};
+    const [r,f,a,e,d,l]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,find:renderFind,act:renderAct,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -305,6 +306,98 @@ async function setAct(id,st){
   await db.collection(C.actions).doc(id).update({status:st,closureNote:n,updatedBy:me.uid,updatedAt:ts()});log('action '+st,id);closeDlg();await load();go('act');
 }
 
+
+/* ---------- Legal register and library ---------- */
+const JURIS=['UK-wide','England','Scotland','Wales','Northern Ireland','EU'];
+const EVAL=['Not assessed','Compliant','Partially compliant','Non-compliant','Not applicable'];
+async function loadLibrary(){
+  if(LIB)return LIB;
+  try{const s=await db.collection(C.library).get();if(!s.empty){LIB=s.docs.map(d=>Object.assign({id:d.id},d.data()));return LIB}}catch(_){}
+  try{const r=await fetch('iso/legal-library-seed.json');const j=await r.json();LIB=j.map(x=>Object.assign({id:'lib-'+x.sourceId,fromSeed:true},x))}catch(_){LIB=[]}
+  return LIB;
+}
+async function renderLegal(){
+  const lib=await loadLibrary();
+  const tab=(k,t)=>`<button class="btn ${legalTab===k?'':'alt'}" onclick="legalTab='${k}';renderLegal()">${t}</button> `;
+  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}</p>`;
+  h+=legalTab==='register'?legalRegisterHtml():legalLibraryHtml(lib);
+  $('main').innerHTML=h;
+}
+function evalPill(e){return `<span class="pill ${e==='Compliant'||e==='Not applicable'?'done':e==='Non-compliant'?'bad':'open'}">${esc(e||'Not assessed')}</span>`}
+function legalRegisterHtml(){
+  const L=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(b.title));
+  const today=new Date().toISOString().slice(0,10);
+  return `<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
+  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
+  <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
+}
+function libFiltered(lib){
+  const q=lf.q.toLowerCase();
+  return lib.filter(x=>(!lf.j||x.jurisdiction===lf.j)&&(!lf.c||x.category===lf.c)&&(!lf.s||(x.standards||[]).includes(lf.s))&&(!q||(x.title+' '+(x.summary||'')+' '+(x.regulator||'')).toLowerCase().includes(q)));
+}
+function legalLibraryHtml(lib){
+  const cats=[...new Set(lib.map(x=>x.category).filter(Boolean))].sort();
+  const have=new Set(cache.legal.map(l=>l.libraryId));
+  const list=libFiltered(lib);
+  const cnt=j=>lib.filter(x=>x.jurisdiction===j).length;
+  const seedBtn=(me.role==='owner'&&lib.length&&lib[0].fromSeed)?`<button class="btn alt sm" onclick="seedLibrary()">Publish seed to shared library</button>`:'';
+  return `<div class="card"><div class="row">
+    <div><label>Jurisdiction</label><select onchange="lf.j=this.value;renderLegal()"><option value="">All</option>${JURIS.map(j=>`<option ${lf.j===j?'selected':''} value="${j}">${j} (${cnt(j)})</option>`).join('')}</select></div>
+    <div><label>Category</label><select onchange="lf.c=this.value;renderLegal()"><option value="">All</option>${cats.map(c=>`<option ${lf.c===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+    <div><label>Standard</label><select onchange="lf.s=this.value;renderLegal()"><option value="">All</option>${['9001','14001','45001'].map(x=>`<option ${lf.s===x?'selected':''} value="${x}">ISO ${x}</option>`).join('')}</select></div>
+    <div><label>Search</label><input value="${esc(lf.q)}" onchange="lf.q=this.value;renderLegal()"></div></div>
+  <p class="muted">${list.length} shown. England, Wales, Northern Ireland and EU entries are still being added; use "Add your own" for anything missing. ${isStaff()?'<button class="btn sm" onclick="newCustomLaw()">+ Add your own</button> ':''}${seedBtn}</p>
+  <table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Regulator</th><th></th></tr>
+  ${list.map(x=>`<tr><td><b>${esc(x.title)}</b><div class="muted">${esc((x.summary||'').length>220?(x.summary.slice(0,220).replace(/\s+\S*$/,'')+'…'):(x.summary||''))}${x.url?` <a href="${esc(x.url)}" target="_blank" rel="noopener">source</a>`:''}</div></td><td>${esc(x.jurisdiction||'')}</td><td>${esc(x.category||'')}</td><td>${esc(x.regulator||'')}</td>
+  <td>${have.has(x.id)?'<span class="pill done">In register</span>':(isStaff()?`<button class="btn sm" onclick="addLaw('${esc(x.id)}')">Add</button>`:'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No matches.</td></tr>'}</table></div>`;
+}
+async function addLaw(id){
+  const x=LIB.find(l=>l.id===id);if(!x)return;
+  if(cache.legal.some(l=>l.libraryId===id))return;
+  await db.collection(C.legal).add({orgId,libraryId:id,title:x.title,category:x.category||'',jurisdiction:x.jurisdiction||'',regulator:x.regulator||'',url:x.url||'',summary:x.summary||'',standards:x.standards||[],custom:false,evaluation:'Not assessed',owner:'',evidenceText:'',notes:'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()});
+  log('law added to register',x.title);await load();go('legal');
+}
+function newCustomLaw(){
+  openDlg(`<h3>Add your own law or framework</h3>
+  <label>Title</label><input id="c_title">
+  <div class="row"><div><label>Jurisdiction</label><select id="c_j">${JURIS.map(j=>`<option>${j}</option>`).join('')}</select></div>
+  <div><label>Category</label><input id="c_cat" placeholder="e.g. Health and safety"></div><div><label>Regulator</label><input id="c_reg"></div></div>
+  <label>Link to the legislation</label><input id="c_url" placeholder="https://">
+  <label>What it requires of you</label><textarea id="c_sum"></textarea>
+  <p><button class="btn" onclick="saveCustomLaw()">Add to register</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveCustomLaw(){
+  const t=$('c_title').value.trim();if(!t)return alert('Enter a title.');
+  await db.collection(C.legal).add({orgId,libraryId:'custom-'+Date.now(),title:t,category:$('c_cat').value.trim(),jurisdiction:$('c_j').value,regulator:$('c_reg').value.trim(),url:$('c_url').value.trim(),summary:$('c_sum').value.trim(),standards:[],custom:true,evaluation:'Not assessed',owner:'',evidenceText:'',notes:'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()});
+  log('own law added',t);closeDlg();await load();go('legal');
+}
+function openLegal(id){
+  const l=cache.legal.find(x=>x.id===id);if(!l)return;const can=isStaff();
+  openDlg(`<h3>${esc(l.title)}</h3><p class="muted">${esc(l.jurisdiction||'')} · ${esc(l.category||'')} · ${esc(l.regulator||'')} ${l.url?`· <a href="${esc(l.url)}" target="_blank" rel="noopener">source</a>`:''}</p>
+  <p>${esc(l.summary||'')}</p>
+  <div class="row"><div><label>Evaluation</label><select id="l_ev" ${can?'':'disabled'}>${EVAL.map(e=>`<option ${l.evaluation===e?'selected':''}>${e}</option>`).join('')}</select></div>
+  <div><label>Owner</label><input id="l_own" value="${esc(l.owner||'')}" ${can?'':'disabled'}></div>
+  <div><label>Evaluated on</label><input id="l_on" type="date" value="${esc(l.evaluatedOn||'')}" ${can?'':'disabled'}></div>
+  <div><label>Next review</label><input id="l_nx" type="date" value="${esc(l.nextReview||'')}" ${can?'':'disabled'}></div></div>
+  <label>How you comply (arrangements and evidence)</label><textarea id="l_evt" ${can?'':'disabled'}>${esc(l.evidenceText||'')}</textarea>
+  <label>Notes or shortfall</label><textarea id="l_nt" ${can?'':'disabled'}>${esc(l.notes||'')}</textarea>
+  <p><label>Evidence files</label><span id="fl">${fileLinks('legal',id)}</span></p>
+  ${can?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('legal','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveLegal('${id}')">Save</button><button class="btn alt" onclick="removeLaw('${id}')">Remove from register</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveLegal(id){
+  await db.collection(C.legal).doc(id).update({evaluation:$('l_ev').value,owner:$('l_own').value.trim(),evaluatedOn:$('l_on').value,nextReview:$('l_nx').value,evidenceText:$('l_evt').value.trim(),notes:$('l_nt').value.trim(),updatedBy:me.uid,updatedAt:ts()});
+  log('law evaluated',id);closeDlg();await load();go('legal');
+}
+async function removeLaw(id){
+  if(!confirm('Remove this law from your register?'))return;
+  await db.collection(C.legal).doc(id).delete();log('law removed',id);closeDlg();await load();go('legal');
+}
+async function seedLibrary(){
+  if(!confirm('Publish '+LIB.length+' seed entries to the shared library?'))return;
+  const b=db.batch();LIB.forEach(x=>{const o=Object.assign({},x);delete o.fromSeed;delete o.id;b.set(db.collection(C.library).doc(x.id),o)});
+  await b.commit();LIB=null;log('library seeded','');await renderLegal();
+}
 
 /* ---------- Setup (departments) ---------- */
 function renderSetup(){

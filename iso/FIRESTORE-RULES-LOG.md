@@ -7,6 +7,7 @@ Status values: PLANNED (in design) / BUILT (code written, uses this path) / RULE
 Last updated: 30 Nov 2026
 
 ## Roles used by the rules
+- `owner`: platform owner (you). Everything an auditor can do, plus publishing the shared legal library and horizon scan. Treated as staff by the app.
 - `auditor`: reads and writes across the organisations it is assigned to.
 - `admin`: client admin, full access inside its own organisation.
 - `dept`: department user, sees and answers only requests for its own department(s).
@@ -24,8 +25,8 @@ Last updated: 30 Nov 2026
 | 7 | `iso_evidence/{id}` (orgId, requestId, storagePath) | Metadata for uploaded files (photos, documents) | members of the org (dept: own dept) | members of the org (create); admin/auditor (update, delete) | BUILT (isohub.html v0.1) |
 | 8 | `iso_findings/{id}` (orgId, type NCR/OFI, grade) | Nonconformities and opportunities | members of the org | auditor create/grade; admin/dept respond | BUILT (isohub.html v0.1) |
 | 9 | `iso_actions/{id}` (orgId, findingId) | Corrective actions with cause, owner, due, closure evidence | members of the org (dept: own) | admin; owner updates progress | BUILT (isohub.html v0.1) |
-| 10 | `iso_legal_library/{id}` | Shared catalogue of laws and frameworks users choose from | any signed-in ISO user | platform owner only | PLANNED |
-| 11 | `iso_legal_register/{id}` (orgId, libraryId) | Each organisation's selected laws, evaluation, owner, evidence | members of the org | admin; assigned owner updates evaluation | PLANNED |
+| 10 | `iso_legal_library/{id}` | Shared catalogue of laws and frameworks users choose from | any signed-in ISO user | platform owner only | BUILT (isohub.html v0.1) |
+| 11 | `iso_legal_register/{id}` (orgId, libraryId) | Each organisation's selected laws, evaluation, owner, evidence | members of the org | admin; assigned owner updates evaluation | BUILT (isohub.html v0.1) |
 | 12 | `iso_horizon/{id}` | Horizon scan results shared to ISO users | any signed-in ISO user | platform owner / scheduled scan only | PLANNED |
 | 13 | `iso_activity/{id}` (orgId) | Audit trail of who changed what and when | admin; auditor | create only by members; no update or delete | BUILT (isohub.html v0.1) |
 
@@ -52,9 +53,14 @@ Last updated: 30 Nov 2026
 - Actions: correction, root cause, corrective action, owner, due date, closure note and evidence, verify and close.
 - Setup: departments. Activity log written to `iso_activity` on each step.
 
+- Legal: shared library browser (filters by jurisdiction, category, standard, search), add a law to the register, add your own, evaluate with owner, dates and evidence uploads, remove. If `iso_legal_library` is empty the screen falls back to `iso/legal-library-seed.json`; the owner has a button to publish it to the shared collection (one batch write of 108 documents, document ids `lib-LR-xx`).
+- Evidence uploads are generic: `iso_evidence.parentType` is `request`, `action` or `legal`; storage path stays `iso/{orgId}/evidence/{parentId}/{file}`.
+- `iso_legal_register` documents: written and deleted by staff of the org; deletion is used by Remove from register, so the rule must allow delete for staff.
+
 ## Not built yet
-Scope, Stage 1, Stage 2, audit plans and reports, legal register and library, horizon scan, other standards' layers, email reminders, member admin screen.
+Scope, Stage 1, Stage 2, audit plans and reports, horizon scan, other standards' layers, email reminders, member admin screen.
 
 ## Change history
 - 30 Nov 2026: log created; collections 1 to 13 and storage paths S1 to S2 planned.
 - 30 Nov 2026: isohub.html v0.1 built; collections 1, 2, 3, 6, 7, 8, 9, 13 and storage S1 now in use. `iso_legal_library` will be seeded from `iso/legal-library-seed.json` (108 entries) when the library screen is built.
+- 30 Nov 2026: legal register and library screens added; `iso_legal_register` (create, update, delete) and `iso_legal_library` (read all, batch write by owner) now in use; role `owner` added.
