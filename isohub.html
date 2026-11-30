@@ -29,9 +29,21 @@ label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
 input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
 textarea{min-height:70px}
 textarea:disabled,input:disabled{background:#eef1f4;color:var(--ink);border-style:dashed}
-button.btn{background:var(--accent);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
-button.btn.alt{background:#fff;color:var(--accent);border:1px solid var(--accent)}
-button.btn.sm{padding:4px 10px;font-size:13px}
+button.btn{background:linear-gradient(#14688c,#0b4f6c);color:#fff;border:1px solid #083d54;padding:8px 16px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 3px 0 #06303f,0 5px 7px rgba(20,32,43,.18);transition:transform .08s,box-shadow .08s}
+button.btn:hover{background:linear-gradient(#1a7aa3,#0e5d7f)}
+button.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #06303f,0 1px 2px rgba(20,32,43,.2)}
+button.btn:focus-visible{outline:3px solid #7fb6cf;outline-offset:2px}
+button.btn.alt{background:linear-gradient(#fff,#e6edf3);color:var(--accent);border:1px solid #9fb6c6;box-shadow:0 1px 0 #fff inset,0 3px 0 #b7c7d3,0 5px 7px rgba(20,32,43,.12)}
+button.btn.alt:hover{background:linear-gradient(#fff,#f1f6fa)}
+button.btn.alt:active{box-shadow:0 1px 0 #b7c7d3,0 1px 2px rgba(20,32,43,.15)}
+button.btn.sm{padding:4px 11px;font-size:13px;border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 2px 0 #06303f,0 3px 5px rgba(20,32,43,.15)}
+button.btn.alt.sm{box-shadow:0 1px 0 #fff inset,0 2px 0 #b7c7d3,0 3px 5px rgba(20,32,43,.1)}
+button.btn.sm:active{transform:translateY(2px)}
+.bar{background:linear-gradient(#cfd8df,#e4eaef);height:14px;border-radius:8px;box-shadow:0 2px 4px rgba(20,32,43,.28) inset,0 1px 0 #fff;overflow:hidden}
+.bar>div{height:100%;border-radius:8px;min-width:0;box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -2px 0 rgba(0,0,0,.12) inset;transition:width .4s}
+.bar>div.r{background:linear-gradient(#e86a62,#b3261e)}
+.bar>div.a{background:linear-gradient(#f3b84f,#c98200)}
+.bar>div.g{background:linear-gradient(#4fb577,#1b7a43)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
@@ -51,7 +63,11 @@ th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 .hide{display:none}
 .msg{padding:10px 12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
 .file{display:inline-block;margin:2px 6px 2px 0;font-size:13px}
-dialog{border:1px solid var(--line);border-radius:12px;max-width:780px;width:92%;padding:18px}
+dialog{border:1px solid #b9c8d4;border-radius:14px;max-width:780px;width:92%;max-height:88vh;padding:0;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.35);background:#fff}
+#dlgBody{padding:0 20px 14px}
+#dlgBody>h3:first-child{position:sticky;top:0;z-index:2;margin:0 -20px 14px;padding:13px 20px;background:linear-gradient(#14688c,#0b4f6c);color:#fff;font-size:16px;border-bottom:1px solid #083d54}
+#dlgBody>h3:first-child a{color:#fff}
+#dlgBody .dact{position:sticky;bottom:0;z-index:2;margin:14px -20px -14px;padding:12px 20px;background:linear-gradient(#f7fafc,#e8eef3);border-top:1px solid var(--line);box-shadow:0 -4px 8px rgba(20,32,43,.08)}
 #rdy select{min-width:120px}#rdy input{min-width:150px}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 </style>
@@ -644,7 +660,7 @@ function qStats(S){
   const p=(x,y)=>y?Math.round(100*x/y):0;
   return{t,a,c,ansP:p(a,t),conP:p(c,t),evP:p(e,ne)};
 }
-function qBar(label,v){return `<div style="margin:4px 0"><b>${v}%</b> ${label}<div style="background:#ddd;height:8px;border-radius:4px"><div style="background:#222;height:8px;width:${v}%;border-radius:4px"></div></div></div>`}
+function qBar(label,v){const c=v>=80?'g':v>=40?'a':'r';return `<div style="margin:6px 0"><b>${v}%</b> ${label}<div class="bar"><div class="${c}" style="width:${v}%"></div></div></div>`}
 function qStrip(S){const x=qStats(S);return `<div class="card"><b>Where we are</b> <span class="muted">(${x.a} of ${x.t} applicable questions answered)</span>${qBar('answered',x.ansP)}${qBar('conforming (answered and evidenced)',x.conP)}${qBar('of evidence-expected questions have a file attached',x.evP)}</div>`}
 function legStats(){
   const L=cache.legal,t=L.filter(l=>l.evaluation!=='Not applicable'),p=(x,y)=>y?Math.round(100*x/y):0;
@@ -1561,7 +1577,7 @@ async function addDept(){
 }
 
 /* ---------- helpers ---------- */
-function openDlg(h){$('dlgBody').innerHTML=h;$('dlg').showModal()}
+function openDlg(h){const b=$('dlgBody');b.innerHTML=h;[...b.children].reverse().some(e=>{if(e.querySelector&&(e.matches('button')||e.querySelector('button.btn'))&&!e.querySelector('input,select,textarea')){e.classList.add('dact');return true}return false});$('dlg').showModal();$('dlg').scrollTop=0}
 function closeDlg(){$('dlg').close()}
 async function log(what,ref){try{await db.collection(C.activity).add({orgId,what,ref,by:me.uid,byName:me.name||me.email,at:ts()})}catch(_){}}
 boot();
