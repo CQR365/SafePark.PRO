@@ -78,12 +78,12 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const MAX_MB=25;
 let HZ=null,HZACK={},hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -124,18 +124,18 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,hz:renderHorizon,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -589,6 +589,44 @@ async function raiseAudit(pid){
   const ref=await db.collection(C.audits).add({orgId,stage:'Internal audit',date,status:'Planned',standards:it.standards||[],dept:it.dept||'',lead:it.auditor||'',team:'',objectives:it.focus||'',ready:{},outcome:'',decision:'Pending',programmeId:pid,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
   await db.collection(C.programme).doc(pid).update({auditId:ref.id});
   log('audit raised from programme',it.dept||'whole system');await load();certTab='audits';go('cert');openAudit(ref.id);
+}
+
+/* ---------- External providers (iso_providers): suppliers, subcontractors, self-employed, chartered-in and hired equipment (clause 8.4) ---------- */
+const PKIND=['Supplier','Subcontractor','Self-employed contractor','Chartered-in vessel or hired equipment','Inspection, test or calibration body','Other'];
+const PSTAT=['Proposed','Approved','Conditional','Suspended','Removed'];
+const PCRIT=['High','Medium','Low'];
+let pvf='';
+function renderProv(){
+  const today=new Date().toISOString().slice(0,10),P=cache.providers.filter(x=>!pvf||x.status===pvf).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const due=cache.providers.filter(x=>x.status!=='Removed'&&x.reviewDue&&x.reviewDue<today).length;
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openProv()">+ Add external provider</button></p>':''}
+  <div class="card"><div class="row"><div><label>Status</label><select onchange="pvf=this.value;renderProv()"><option value="">All (${cache.providers.length})</option>${PSTAT.map(x=>`<option ${pvf===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  ${due?`<div class="msg">${due} provider review${due>1?'s are':' is'} overdue.</div>`:''}
+  <table><tr><th>Provider</th><th>Type</th><th>Supplies</th><th>Department</th><th>Criticality</th><th>Status</th><th>Review due</th><th></th></tr>
+  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td><button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
+}
+function openProv(id){
+  const x=id?cache.providers.find(v=>v.id===id):{kind:PKIND[0],status:'Proposed',crit:'Medium'};if(!x)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  openDlg(`<h3>${id?esc(x.name):'Add external provider'}</h3>
+  <div class="row"><div><label>Name</label><input id="v_n" value="${esc(x.name||'')}" ${dis}></div><div><label>Type</label><select id="v_k" ${dis}>${PKIND.map(k=>`<option ${x.kind===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <label>What they provide (processes, products or services)</label><input id="v_s" value="${esc(x.supplies||'')}" ${dis}>
+  <div class="row"><div><label>Department using them</label><select id="v_d" ${dis}><option value=""></option>${cache.depts.map(d=>`<option ${x.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Criticality to the service</label><select id="v_c" ${dis}>${PCRIT.map(k=>`<option ${x.crit===k?'selected':''}>${k}</option>`).join('')}</select></div>
+  <div><label>Status</label><select id="v_st" ${dis}>${PSTAT.map(k=>`<option ${x.status===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label>Approved on</label><input id="v_a" type="date" value="${esc(x.approvedOn||'')}" ${dis}></div><div><label>Next review due</label><input id="v_r" type="date" value="${esc(x.reviewDue||'')}" ${dis}></div><div><label>Contact</label><input id="v_ct" value="${esc(x.contact||'')}" ${dis}></div></div>
+  <label>Evaluation: criteria used and result (competence, certification, insurance, performance)</label><textarea id="v_e" ${dis}>${esc(x.evaluation||'')}</textarea>
+  <label>Certificates and insurance held, with expiry dates</label><textarea id="v_ce" ${dis}>${esc(x.certs||'')}</textarea>
+  <label>Information communicated to them (requirements, controls, verification)</label><textarea id="v_i" ${dis}>${esc(x.requirements||'')}</textarea>
+  <p><label>Evidence (certificates, insurance, evaluations, performance records)</label><span id="fl">${id?fileLinks('provider',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('provider','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveProv('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveProv(id){
+  if(!$('v_n').value.trim())return alert('Enter the provider name.');
+  const doc={orgId,name:$('v_n').value.trim(),kind:$('v_k').value,supplies:$('v_s').value.trim(),dept:$('v_d').value,crit:$('v_c').value,status:$('v_st').value,approvedOn:$('v_a').value,reviewDue:$('v_r').value,contact:$('v_ct').value.trim(),evaluation:$('v_e').value.trim(),certs:$('v_ce').value.trim(),requirements:$('v_i').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.providers).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.providers).add(doc)}
+  log('provider saved',doc.name);closeDlg();await load();go('prov');
 }
 
 /* ---------- Horizon scan feed (iso_horizon/latest, written weekly by scripts/iso-horizon-sync.mjs) ---------- */
