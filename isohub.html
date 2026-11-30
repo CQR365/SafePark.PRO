@@ -595,6 +595,19 @@ function legStats(){
   return{n:t.length,evP:p(ev,t.length),eviP:p(evi,t.length),okP:p(ok,t.length)};
 }
 function legStrip(){const x=legStats();return `<div class="card"><b>Legal register: where we are</b> <span class="muted">(${x.n} applicable laws)</span>${qBar('evaluated',x.evP)}${qBar('with evidence recorded',x.eviP)}${qBar('compliant',x.okP)}</div>`}
+/* ---------- Audit briefs: what is being checked, what we need from you, what to have ready; who it goes to ---------- */
+const BRIEFS={
+ '':{who:'dept',what:'A routine check of how the management system is working in your department: policy awareness, roles, training records, documents, incidents and corrective actions, and the controls for your own work.',need:'Answer each question honestly. Yes means you can show it. Partly or No is fine and helps us improve. Add a short note where useful.',ready:['Training and competence records','Current controlled documents and forms in use','A recent incident or nonconformity and how it was closed']},
+ 'Purchasing and external providers':{who:'dept',what:'How external providers (suppliers, contractors, hire companies) are approved, evaluated and monitored.',need:'The current list of providers you use and evidence of how they were approved and checked.',ready:['Approved provider list','Latest provider evaluations or reviews','A recent purchase order and the supplier file behind it']},
+ 'Competence and training':{who:'dept',what:'Whether people doing work that affects safety, quality or the environment are competent, and records prove it.',need:'Training and certificate records for your people, and how gaps are found and closed.',ready:['Training matrix or records','Certificates that are due to expire','Inductions for new starters']},
+ 'Legal compliance evaluation':{who:'you',what:'Whether the legal register is complete, current and evaluated for compliance (ISO 14001 and 45001 clause 9.1.2).',need:'Done by the auditor against the legal register, the horizon scan and the evidence recorded on each law.',ready:['Legal register with evaluations and dates','Recent horizon scan outputs','Evidence of any compliance checks']},
+ 'Environmental aspects and impacts':{who:'dept',what:'Whether the environmental aspects of your activities are identified and the significant ones are controlled.',need:'Tell us how your work affects the environment (fuel, oil, waste, discharge, energy) and what controls you apply.',ready:['Aspects and impacts register entries for your area','Waste and fuel records','Spill kit checks']},
+ 'Hazard identification and risk assessment':{who:'dept',what:'Whether hazards are identified and risks assessed for all your activities, including non-routine work.',need:'Show the current risk assessments for your main activities and how changes are assessed.',ready:['Current risk assessments for your main tasks','A recent change assessed for safety','Examples of controls applied']},
+ 'Emergency preparedness and drills':{who:'dept',what:'Whether emergency arrangements are in place and tested (fire, abandon ship, man overboard, medical, spill).',need:'Dates and records of drills and tests, and what was learned.',ready:['Drill records and dates','Emergency equipment checks','Actions from the last drill']},
+ 'Incident investigation and corrective actions':{who:'you',what:'Whether incidents and near misses are investigated and their corrective actions are closed (ISO 45001 clause 10.2).',need:'Done by the auditor from the incident log, investigation reports and the actions register.',ready:['Incident and near miss log','Investigation reports','Actions register with closure dates']},
+ 'Worker consultation and participation':{who:'dept',what:'How workers are consulted and involved in health and safety.',need:'Show how your people raise concerns and are consulted, with recent records.',ready:['Toolbox talk or safety meeting records','How concerns are reported and answered','Safety observations']}};
+const briefFor=t=>BRIEFS[t||'']||BRIEFS[''];
+const briefTxt=b=>'What this is: '+b.what+'\nWhat we need from you: '+b.need+'\nPlease have ready: '+b.ready.join('; ')+'.';
 const qSets=()=>mine(cache.sets||[]);
 function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
@@ -618,12 +631,12 @@ function setItems(){
   const cls=au?(au.clauses||[]):[];
   return{au,stds,items:QBANK.filter(q=>qMatches(q,stds,cls,$('qs_dept').value,$('qs_ves').value.trim()))};
 }
-function setPreview(){const r=setItems();$('qs_pre').textContent=r.items.length+' questions selected for '+(r.stds.join(', ')||'no standard')+'.'}
+function setPreview(){const r=setItems(),b=briefFor(r.au&&r.au.topic);$('qs_pre').textContent=r.items.length+' questions selected for '+(r.stds.join(', ')||'no standard')+'.'+(b.who==='you'?' This audit is normally done by you against records, not sent to a department; you can still send a question set if you want one.':'')}
 async function saveSet(){
   const r=setItems();if(!r.items.length||!$('qs_dept').value)return alert('Choose a department and at least one standard with matching questions.');
   const sref=ref('QS');
   const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
-  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',brief:briefFor(r.au&&r.au.topic),items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
   const d=await db.collection('iso_auditsets').add(doc);log('question set created',sref);closeDlg();await load();go('sets');
 }
 function openSet(id){
@@ -654,7 +667,7 @@ function qFinal(i){window._set.items[i].final=$('qc_'+i).value}
 const setLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?s='+id;
 async function emailSet(id){
   const s=window._set,to=$('qe_to').value.trim(),nm=$('qe_nm').value.trim();if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
-  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'Please complete this short audit question set for '+s.dept+(s.vessel?' ('+s.vessel+')':'')+(s.due?' by '+ukd(s.due):'')+'.\n\nOpen it here, no login needed:\n'+setLink(id)+'\n\nAnswer each question, add a note and attach any evidence asked for (photos or documents), then press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'Please complete this short audit question set for '+s.dept+(s.vessel?' ('+s.vessel+')':'')+(s.due?' by '+ukd(s.due):'')+'.\n\n'+briefTxt(s.brief||BRIEFS[''])+'\n\nOpen it here, no login needed:\n'+setLink(id)+'\n\nAnswer each question, add a note and attach any evidence asked for (photos or documents), then press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
   await db.collection('iso_auditsets').doc(id).update({sentTo:to,respondent:nm,sentOn:ts()});
   window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Audit question set '+s.ref+' for '+s.dept)+'&body='+encodeURIComponent(body);
 }
@@ -1055,7 +1068,7 @@ function progHtml(){
   <p>${[1,2,3].map(y=>`<button class="btn ${progYear===y?'':'alt'} sm" onclick="progYear=${y};renderCert()">Year ${y}</button> `).join('')}</p><h3 style="margin-top:0">${esc(yearLabel(progYear))}</h3>
   ${can?'<p><button class="btn" onclick="openProg()">+ Add to programme</button> <button class="btn alt" onclick="autoProg()">Auto-create all three years</button></p>':''}
   <table><tr><th>Planned</th><th>Type</th><th>Department</th><th>Standards</th><th>Auditor</th><th>Status</th><th></th></tr>
-  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}${it.topic?': '+esc(it.topic):''}</td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
+  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}${it.topic?': '+esc(it.topic):''}<div class="muted">${briefFor(it.topic).who==='you'?'You only':'Goes to departments'}</div></td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
   <div class="card"><h3 style="margin-top:0">Coverage across the cycle (audits planned per department)</h3><table><tr><th>Department</th><th>Year 1</th><th>Year 2</th><th>Year 3</th><th></th></tr>${cov||'<tr><td colspan="5" class="muted">Add departments in Setup.</td></tr>'}</table></div>`;
 }
 async function saveCycle(){const v=$('cy_s').value;if(!v)return alert('Choose a date.');
@@ -1113,7 +1126,7 @@ async function delProg(id){if(!confirm('Remove this item from the programme?'))r
 async function raiseAudit(pid){
   const it=cache.programme.find(x=>x.id===pid);if(!it)return;
   const date=it.planned?it.planned+'-01':new Date().toISOString().slice(0,10);
-  const ref=await db.collection(C.audits).add({orgId,stage:'Internal audit',date,status:'Planned',standards:it.standards||[],dept:it.dept||'',clauses:it.clauses||[],lead:it.auditor||'',team:'',objectives:it.focus||'',ready:{},outcome:'',decision:'Pending',programmeId:pid,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  const ref=await db.collection(C.audits).add({orgId,stage:'Internal audit',date,status:'Planned',standards:it.standards||[],dept:it.dept||'',clauses:it.clauses||[],lead:it.auditor||'',team:'',objectives:it.focus||'',ready:{},outcome:'',decision:'Pending',programmeId:pid,topic:it.topic||'',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
   await db.collection(C.programme).doc(pid).update({auditId:ref.id});
   log('audit raised from programme',it.dept||'whole system');await load();certTab='audits';go('cert');openAudit(ref.id);
 }
