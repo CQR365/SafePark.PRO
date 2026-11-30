@@ -79,3 +79,5 @@ Separate audit plan and report generators, other standards' layers, email remind
 - 30 Nov 2026: Horizon tab added; `iso_horizon/latest` read by ISO users, `iso_horizon_ack/{orgId}` (set/merge by staff) added as row 14; sync script and workflow added.
 - 30 Nov 2026: Objectives and KPIs (`iso_objectives`) and the three-year audit programme (`iso_programme`) added as rows 15 and 16; `iso_audits` documents now also carry `dept` and `programmeId`; the programme can raise an internal audit (create in `iso_audits`, update in `iso_programme`).
 - 30 Nov 2026: Providers tab added: `iso_providers` (row 17); evidence `parentType` `provider` added (same Storage path S1).
+- 30 Nov 2026: clause lists added (no new collections): `iso_audits` and `iso_programme` documents carry `clauses` (array of 'ISO 9001|8.4.2'); `iso_findings` documents carry optional `auditId`. Audit plan and report are generated in the browser (print or save as PDF); nothing new is written or stored for them.
+
