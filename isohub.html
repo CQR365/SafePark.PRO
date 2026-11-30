@@ -47,6 +47,9 @@ button.btn.sm:active{transform:translateY(2px)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+th{position:sticky;top:0;z-index:1;background:linear-gradient(#f7fafc,#e8eef3);border-bottom:2px solid #c4d1db}
+tr:not(:first-child):hover>td{background:#eef5fa}
+dialog th{top:52px}
 .pill{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid #c4d1db;color:var(--ink);background:linear-gradient(#fff,#e9eef2);box-shadow:0 1px 0 #fff inset,0 2px 0 rgba(20,32,43,.14),0 3px 4px rgba(20,32,43,.12)}
 .pill.open{border-color:#d9a13a;color:#7a4a00;background:linear-gradient(#fff4d9,#ffe2a6)}
 .pill.done{border-color:#4f9a6c;color:#0f5a2e;background:linear-gradient(#e6f6ec,#c4e8d1)}
@@ -979,7 +982,7 @@ async function renderCb(){
   $('main').innerHTML=`<p>${STANDARDS.map(s=>`<button class="btn ${cbStd===s?'':'alt'}" onclick="cbStd='${s}';renderCb()">${s}</button> `).join('')}<button class="btn alt" onclick="printCb()">Print summary</button></p>
   <div class="msg">Read-only summary of the ${esc(cbStd)} management system as at ${esc(ukd(d.today))}. Every section opens the underlying records and files.</div>
   ${sec('Scope (clause 4.3)',"certTab='scope';go('cert')",`<p>${esc(d.sc.statement||'No scope statement recorded.')}</p><p class="muted">Sites: ${esc(d.sc.sites||'-')} · Exclusions: ${esc(d.sc.exclusions||'none')}</p><p>Scope: ${cbApproval('scope')}</p>`)}
-  ${sec('Context and interested parties (4.1, 4.2)',"certTab='ctx';go('cert')",`<p>${d.ctx.filter(x=>x.kind==='Issue').length} issues and ${d.ctx.filter(x=>x.kind!=='Issue').length} interested parties recorded; ${p(d.ctx.filter(x=>!cxOverdue(x)).length,d.ctx.length)}% reviewed in the last 12 months. ${cbApproval('context')}</p>`)}
+  ${sec('Context and interested parties (4.1, 4.2)',"certTab='ctx';go('cert')",`<p>${(n=>n+(n===1?' issue':' issues'))(d.ctx.filter(x=>x.kind==='Issue').length)} and ${(n=>n+(n===1?' interested party':' interested parties'))(d.ctx.filter(x=>x.kind!=='Issue').length)} recorded; ${p(d.ctx.filter(x=>!cxOverdue(x)).length,d.ctx.length)}% reviewed in the last 12 months. ${cbApproval('context')}</p>`)}
   ${sec('Business objectives and KPIs (6.2, 9.1)',"certTab='obj';go('cert')",`<p>Objectives: ${cbApproval('objectives')}</p><table><tr><th>Objective</th><th>Owner</th><th>Status</th><th>KPIs (latest / target)</th></tr>${d.obj.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(o.status)}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: ${st.l?esc(st.l.value)+esc(k.unit||''):'-'} / ${esc(k.target)}${esc(k.unit||'')} (${st.txt})</div>`}).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">None recorded.</td></tr>'}</table>`)}
   ${sec('Internal audit and certification audits (9.2)',"certTab='audits';go('cert')",`<table><tr><th>Date</th><th>Stage</th><th>Department</th><th>Status</th><th>Decision</th></tr>${d.aud.slice(0,8).map(a=>`<tr><td>${esc(ukd(a.date))}</td><td>${esc(a.stage)}</td><td>${esc(a.dept||'Whole system')}</td><td>${esc(a.status)}</td><td>${esc(a.decision||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No audits recorded.</td></tr>'}</table>`)}
   ${sec('Audit questions answered (remote and in person)',"go('sets')",`<p>${qs.a} of ${qs.t} applicable questions answered (${qs.ansP}%); ${qs.conP}% conforming; ${qs.evP}% of evidence-expected questions have a file attached.</p>`)}
