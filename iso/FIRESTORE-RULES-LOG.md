@@ -19,8 +19,8 @@ Last updated: 30 Nov 2026
 | 1 | `iso_members/{uid}` | User role, organisations, departments | own doc; admin of the org; auditor | admin of the org; platform owner | BUILT (isohub.html v0.1) |
 | 2 | `iso_orgs/{orgId}` | Organisation profile, sites, standards in play | members of the org | admin; auditor (scope fields) | BUILT (isohub.html v0.1) |
 | 3 | `iso_departments/{id}` (orgId field) | Department list per org | members of the org | admin | BUILT (isohub.html v0.1) |
-| 4 | `iso_scope/{id}` (orgId, standard) | Scope statement, exclusions with justification, sites, headcount, shifts | members of the org | admin; auditor | PLANNED |
-| 5 | `iso_audits/{id}` (orgId, stage) | Audit plans, Stage 1, Stage 2, surveillance, programme | members of the org | auditor; admin | PLANNED |
+| 4 | `iso_scope/{id}` (orgId, standard) | Scope statement, exclusions with justification, sites, headcount, shifts | members of the org | admin; auditor | BUILT (isohub.html v0.1) |
+| 5 | `iso_audits/{id}` (orgId, stage) | Audit plans, Stage 1, Stage 2, surveillance, programme | members of the org | auditor; admin | BUILT (isohub.html v0.1) |
 | 6 | `iso_requests/{id}` (orgId, dept, clause) | Questions and evidence requests to departments | auditor/admin; dept user only where dept matches | auditor/admin create; dept user may update response fields only | BUILT (isohub.html v0.1) |
 | 7 | `iso_evidence/{id}` (orgId, requestId, storagePath) | Metadata for uploaded files (photos, documents) | members of the org (dept: own dept) | members of the org (create); admin/auditor (update, delete) | BUILT (isohub.html v0.1) |
 | 8 | `iso_findings/{id}` (orgId, type NCR/OFI, grade) | Nonconformities and opportunities | members of the org | auditor create/grade; admin/dept respond | BUILT (isohub.html v0.1) |
@@ -57,10 +57,14 @@ Last updated: 30 Nov 2026
 - Evidence uploads are generic: `iso_evidence.parentType` is `request`, `action` or `legal`; storage path stays `iso/{orgId}/evidence/{parentId}/{file}`.
 - `iso_legal_register` documents: written and deleted by staff of the org; deletion is used by Remove from register, so the rule must allow delete for staff.
 
+- Certification: scope per standard (document id `{orgId}_{ISO9001|ISO14001|ISO45001}` in `iso_scope`, written with set/merge so the rule must allow create and update by staff), audits and stages in `iso_audits` (Stage 1 readiness checklist, Stage 2 outcome and certification decision, surveillance, recertification, internal), plan and report files via Storage with `parentType` `audit`.
+- Stage 1 screen shows a live position from existing collections (legal register evaluated, open majors and minors, overdue actions); no new reads.
+
 ## Not built yet
-Scope, Stage 1, Stage 2, audit plans and reports, horizon scan, other standards' layers, email reminders, member admin screen.
+Separate audit plan and report generators, horizon scan, other standards' layers, email reminders, member admin screen.
 
 ## Change history
 - 30 Nov 2026: log created; collections 1 to 13 and storage paths S1 to S2 planned.
 - 30 Nov 2026: isohub.html v0.1 built; collections 1, 2, 3, 6, 7, 8, 9, 13 and storage S1 now in use. `iso_legal_library` will be seeded from `iso/legal-library-seed.json` (108 entries) when the library screen is built.
 - 30 Nov 2026: legal register and library screens added; `iso_legal_register` (create, update, delete) and `iso_legal_library` (read all, batch write by owner) now in use; role `owner` added.
+- 30 Nov 2026: Certification tab added; `iso_scope` (set/merge) and `iso_audits` (create, update) now in use; evidence `parentType` `audit` added.

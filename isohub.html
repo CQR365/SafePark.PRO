@@ -44,7 +44,8 @@ th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 .hide{display:none}
 .msg{padding:10px 12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
 .file{display:inline-block;margin:2px 6px 2px 0;font-size:13px}
-dialog{border:1px solid var(--line);border-radius:12px;max-width:640px;width:92%;padding:18px}
+dialog{border:1px solid var(--line);border-radius:12px;max-width:780px;width:92%;padding:18px}
+#rdy select{min-width:120px}#rdy input{min-width:150px}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 </style>
 </head>
@@ -77,12 +78,12 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept', departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const MAX_MB=25;
-let LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[]};
+let certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -123,18 +124,18 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l};
+    const [r,f,a,e,d,l,sc,au]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au};
   }catch(e){return $('main').innerHTML='<div class="msg">Could not load data ('+esc(e.code||e.message)+'). Rules may not be applied yet.</div>'}
   buildNav();render();
 }
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
-  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal']];if(isStaff())tabs.push(['setup','Setup']);
+  const tabs=[['dash','Dashboard'],['req','Requests'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification']];if(isStaff())tabs.push(['setup','Setup']);
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,setup:renderSetup})[view]()}
 
 /* ---------- Dashboard ---------- */
 function dash(){
@@ -397,6 +398,101 @@ async function seedLibrary(){
   if(!confirm('Publish '+LIB.length+' seed entries to the shared library?'))return;
   const b=db.batch();LIB.forEach(x=>{const o=Object.assign({},x);delete o.fromSeed;delete o.id;b.set(db.collection(C.library).doc(x.id),o)});
   await b.commit();LIB=null;log('library seeded','');await renderLegal();
+}
+
+/* ---------- Certification journey: scope, Stage 1, Stage 2, decision, surveillance ---------- */
+const STAGES=['Stage 1','Stage 2','Surveillance 1','Surveillance 2','Recertification','Internal audit'];
+const ASTATUS=['Planned','In progress','Reported','Closed'];
+const DECISION=['Pending','Recommended','Not recommended - majors open','Deferred'];
+/* Stage 1 readiness checks. std: all = every standard, else the standard number. Wording is ours, tied to the clause. */
+const READY=[
+ {id:'scope',std:'all',cl:'4.3',t:'Scope is documented, names the products and services covered, and justifies any exclusion'},
+ {id:'context',std:'all',cl:'4.1/4.2',t:'External and internal issues and interested parties are determined and reviewed'},
+ {id:'policy',std:'all',cl:'5.2',t:'Policy is documented, communicated and available to interested parties'},
+ {id:'roles',std:'all',cl:'5.3',t:'Roles, responsibilities and authorities are assigned and communicated'},
+ {id:'risk',std:'all',cl:'6.1',t:'Risks and opportunities are determined, with actions planned'},
+ {id:'obj',std:'all',cl:'6.2',t:'Objectives are measurable, monitored and planned'},
+ {id:'comp',std:'all',cl:'7.2',t:'Competence evidence is held for people whose work affects the system'},
+ {id:'docs',std:'all',cl:'7.5',t:'Documented information is controlled and the required records exist'},
+ {id:'ops',std:'all',cl:'8.1',t:'Operational planning and control are in place for the processes in scope'},
+ {id:'ia',std:'all',cl:'9.2',t:'A full internal audit cycle has been completed and findings acted on'},
+ {id:'mr',std:'all',cl:'9.3',t:'Management review has been held with the required inputs and recorded results'},
+ {id:'ca',std:'all',cl:'10.2',t:'Nonconformity and corrective action process is working, with records'},
+ {id:'q8',std:'9001',cl:'8.2-8.7',t:'Customer requirements review, supplier control, release and nonconforming output controls are evidenced'},
+ {id:'asp',std:'14001',cl:'6.1.2',t:'Environmental aspects and impacts are determined, with significant aspects identified'},
+ {id:'lawE',std:'14001',cl:'6.1.3',t:'Compliance obligations are determined and evaluated (see legal register)'},
+ {id:'emE',std:'14001',cl:'8.2',t:'Emergency preparedness and response are planned and tested'},
+ {id:'haz',std:'45001',cl:'6.1.2',t:'Hazards are identified and risks assessed, including non-routine activities'},
+ {id:'lawH',std:'45001',cl:'6.1.3',t:'Legal and other requirements are determined and evaluated (see legal register)'},
+ {id:'part',std:'45001',cl:'5.4',t:'Consultation and participation of workers is in place'},
+ {id:'inc',std:'45001',cl:'10.2',t:'Incident investigation and its corrective actions are evidenced'}];
+const RSTAT=['Not checked','Ready','Gap','Not applicable'];
+const sid=std=>orgId+'_'+std.replace(/\s/g,'');
+function renderCert(){
+  const t=(k,n)=>`<button class="btn ${certTab===k?'':'alt'}" onclick="certTab='${k}';renderCert()">${n}</button> `;
+  $('main').innerHTML=`<p>${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}</p>`+(certTab==='scope'?scopeHtml():auditsHtml());
+}
+function scopeHtml(){
+  const can=isStaff();
+  return STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
+  return `<div class="card"><h3 style="margin-top:0">${std} scope</h3>
+  <label>Scope statement (types of products and services covered)</label><textarea id="${k}_st" ${dis}>${esc(d.statement||'')}</textarea>
+  <div class="row"><div><label>Sites</label><input id="${k}_si" value="${esc(d.sites||'')}" ${dis}></div><div><label>People in scope</label><input id="${k}_hc" value="${esc(d.headcount||'')}" ${dis}></div><div><label>Shifts</label><input id="${k}_sh" value="${esc(d.shifts||'')}" ${dis}></div></div>
+  <label>Exclusions, each with its justification (a requirement can only be excluded if it does not affect conformity of products and services)</label><textarea id="${k}_ex" ${dis}>${esc(d.exclusions||'')}</textarea>
+  ${can?`<p><button class="btn" onclick="saveScope('${std}')">Save ${std} scope</button> <span class="muted">${d.updatedOn?'Last saved '+esc(fmt(d.updatedOn)):''}</span></p>`:''}</div>`}).join('');
+}
+async function saveScope(std){
+  const k=std.replace(/\s/g,'');
+  await db.collection(C.scope).doc(sid(std)).set({orgId,standard:std,statement:$(k+'_st').value.trim(),sites:$(k+'_si').value.trim(),headcount:$(k+'_hc').value.trim(),shifts:$(k+'_sh').value.trim(),exclusions:$(k+'_ex').value.trim(),updatedBy:me.uid,updatedOn:ts()},{merge:true});
+  log('scope saved',std);await load();certTab='scope';go('cert');
+}
+function auditsHtml(){
+  const A=cache.audits.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  return `${isStaff()?'<p><button class="btn" onclick="openAudit()">+ New audit or stage</button></p>':''}
+  <div class="card"><table><tr><th>Stage</th><th>Date</th><th>Standards</th><th>Lead</th><th>Status</th><th>Decision</th><th></th></tr>
+  ${A.map(a=>`<tr><td>${esc(a.stage)}</td><td>${esc(ukd(a.date))}</td><td>${esc((a.standards||[]).join(', '))}</td><td>${esc(a.lead||'')}</td><td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td><td>${esc(a.stage==='Stage 2'||a.stage==='Recertification'?(a.decision||'Pending'):'')}</td><td><button class="btn sm alt" onclick="openAudit('${a.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No audits yet. A usual path is Stage 1, then Stage 2, then surveillance.</td></tr>'}</table></div>`;
+}
+function liveChecks(stds){
+  const L=cache.legal,ev=L.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length;
+  const maj=cache.findings.filter(f=>f.type==='Major NC'&&f.status!=='Closed').length;
+  const min=cache.findings.filter(f=>f.type==='Minor NC'&&f.status!=='Closed').length;
+  const today=new Date().toISOString().slice(0,10);const late=cache.actions.filter(a=>a.status!=='Closed'&&a.due&&a.due<today).length;
+  return `<div class="msg"><b>Live position:</b> legal register ${ev} of ${L.length} evaluated · open major NCs ${maj} · open minor NCs ${min} · overdue actions ${late}${maj?'<br><b>Open major nonconformities usually have to be closed or accepted before certification can be recommended.</b>':''}</div>`;
+}
+function openAudit(id){
+  const a=id?cache.audits.find(x=>x.id===id):{stage:'Stage 1',standards:[],status:'Planned',ready:{}};if(!a)return;
+  const can=isStaff(),dis=can?'':'disabled',st=a.standards||[];
+  const items=READY.map(r=>{const v=(a.ready||{})[r.id]||{s:'Not checked',n:''};
+    return `<tr data-std="${r.std}"><td>${esc(r.cl)}</td><td>${esc(r.t)}</td><td><select id="rs_${r.id}" ${dis}>${RSTAT.map(x=>`<option ${v.s===x?'selected':''}>${x}</option>`).join('')}</select></td><td><input id="rn_${r.id}" value="${esc(v.n||'')}" ${dis}></td></tr>`}).join('');
+  openDlg(`<h3>${id?esc(a.stage):'New audit or stage'}</h3>
+  <div class="row"><div><label>Stage</label><select id="au_stage" ${dis} onchange="toggleStage()">${STAGES.map(x=>`<option ${a.stage===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Date</label><input id="au_date" type="date" value="${esc(a.date||'')}" ${dis}></div>
+  <div><label>Status</label><select id="au_status" ${dis}>${ASTATUS.map(x=>`<option ${a.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
+  <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
+  <div id="au_s1">${liveChecks()}<label>Stage 1 readiness (documentation and preparedness for Stage 2)</label>
+   <div style="max-height:260px;overflow:auto"><table id="rdy"><tr><th>Clause</th><th>Check</th><th>Status</th><th>Note</th></tr>${items}</table></div></div>
+  <div id="au_s2"><label>Outcome and areas of concern to carry forward</label><textarea id="au_out" ${dis}>${esc(a.outcome||'')}</textarea>
+   <label>Certification decision</label><select id="au_dec" ${dis}>${DECISION.map(x=>`<option ${a.decision===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <p><label>Audit plan and report files</label><span id="fl">${id?fileLinks('audit',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('audit','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveAudit('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  toggleStage();
+}
+function toggleStage(){
+  const stage=$('au_stage').value,sel=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value.replace('ISO ',''));
+  $('au_s1').style.display=(stage==='Stage 1')?'':'none';
+  $('au_s2').style.display=(stage==='Stage 1'||stage==='Internal audit')?'none':'';
+  document.querySelectorAll('#rdy tr[data-std]').forEach(tr=>{const s=tr.dataset.std;tr.style.display=(s==='all'||sel.includes(s))?'':'none'});
+}
+async function saveAudit(id){
+  const standards=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value);
+  if(!standards.length||!$('au_date').value)return alert('Choose a date and at least one standard.');
+  const ready={};READY.forEach(r=>{ready[r.id]={s:$('rs_'+r.id).value,n:$('rn_'+r.id).value.trim()}});
+  const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.audits).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.audits).add(doc)}
+  log('audit saved',doc.stage);closeDlg();await load();certTab='audits';go('cert');
 }
 
 /* ---------- Setup (departments) ---------- */
