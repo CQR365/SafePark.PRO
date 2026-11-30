@@ -50,6 +50,8 @@ th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04e
 th{position:sticky;top:0;z-index:1;background:linear-gradient(#f7fafc,#e8eef3);border-bottom:2px solid #c4d1db}
 tr:not(:first-child):hover>td{background:#eef5fa}
 dialog th{top:52px}
+input.tf{max-width:300px;margin-bottom:8px;border-radius:9px;box-shadow:0 2px 3px rgba(20,32,43,.12) inset}
+@media print{input.tf{display:none!important}}
 .pill{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid #c4d1db;color:var(--ink);background:linear-gradient(#fff,#e9eef2);box-shadow:0 1px 0 #fff inset,0 2px 0 rgba(20,32,43,.14),0 3px 4px rgba(20,32,43,.12)}
 .pill.open{border-color:#d9a13a;color:#7a4a00;background:linear-gradient(#fff4d9,#ffe2a6)}
 .pill.done{border-color:#4f9a6c;color:#0f5a2e;background:linear-gradient(#e6f6ec,#c4e8d1)}
@@ -165,7 +167,9 @@ function buildNav(){
   $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
 }
 function go(v){view=v;buildNav();render()}
-function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,cb:renderCb,setup:renderSetup})[view]()}
+function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,cb:renderCb,setup:renderSetup})[view]();addFilters()}
+function addFilters(){document.querySelectorAll('#main .card>table').forEach(t=>{const c=t.parentElement;if(c.querySelector('input.tf')||t.rows.length<7||(view==='legal'&&legalTab==='register'))return;c.insertBefore(Object.assign(document.createElement('input'),{className:'tf',placeholder:'Search this list...',type:'search',oninput:function(){tf(this)}}),t)})}
+function tf(i){const q=i.value.toLowerCase().trim(),t=i.parentElement.querySelector('table');[...t.rows].slice(1).forEach(r=>{r.style.display=!q||r.textContent.toLowerCase().includes(q)?'':'none'})}
 
 /* ---------- Dashboard ---------- */
 function dash(){
