@@ -472,6 +472,8 @@ function renderCert(){
   $('main').innerHTML=`<p>${t('ctx','Context and parties ('+(cache.ctx||[]).length+')')}${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}${t('evmap','Evidence map')}</p>`+({ctx:ctxHtml,scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml,evmap:evHtml}[certTab]||scopeHtml)();
 }
 /* ---------- Evidence map: for every clause of each standard, what evidence exists in the system ---------- */
+/* First-pass mapping of the policies to the clauses they evidence (by reference); the auditor should review it. */
+const DOCCL={"GSS-QMS-POL-07":["ISO 9001|5.2"],"GSS-ENV-POL-03":["ISO 14001|5.2"],"GSS-HSE-POL-02":["ISO 45001|5.2"],"GSS-HSE-POL-44":["ISO 45001|5.2","ISO 45001|5.3"],"GSS-QMS-POL-41":["ISO 9001|4.4","ISO 9001|5.2","ISO 9001|5.3","ISO 14001|4.4","ISO 14001|5.3","ISO 45001|4.4","ISO 45001|5.3"],"GSS-HR-POL-09":["ISO 9001|7.2","ISO 9001|7.3","ISO 14001|7.2","ISO 14001|7.3","ISO 45001|7.2","ISO 45001|7.3"],"GSS-QMS-POL-14":["ISO 14001|8.2","ISO 45001|8.2"],"GSS-HSE-POL-10":["ISO 45001|8.2"],"GSS-QMS-POL-15":["ISO 45001|8.1.2"],"GSS-QMS-POL-16":["ISO 45001|8.1.2"],"GSS-QMS-POL-04":["ISO 45001|8.1.2"],"GSS-QMS-POL-17":["ISO 45001|8.1.2"],"GSS-QMS-POL-11":["ISO 45001|8.1.2"],"GSS-QMS-POL-20":["ISO 45001|8.1.2"],"GSS-ADM-POL-43":["ISO 45001|8.1.2"],"GSS-HR-POL-08":["ISO 45001|8.1.2"],"GSS-HR-POL-31":["ISO 45001|8.1.2"],"GSS-ADM-POL-25":["ISO 45001|8.1.2"],"GSS-QMS-POL-38":["ISO 45001|8.1.2","ISO 45001|5.4"],"GSS-QMS-POL-22":["ISO 45001|5.4"],"GSS-MAR-POL-39":["ISO 9001|8.1","ISO 14001|8.1","ISO 45001|8.1.1"],"GSS-QMS-POL-18":["ISO 9001|8.4","ISO 14001|8.1","ISO 45001|8.1.4"],"GSS-QMS-POL-19":["ISO 14001|6.2.1","ISO 14001|4.2"],"GSS-QMS-POL-26":["ISO 14001|6.2.1","ISO 14001|4.2"],"GSS-QMS-POL-33":["ISO 45001|4.2"],"GSS-QMS-POL-23":["ISO 9001|7.5.3"],"GSS-ADM-POL-02":["ISO 9001|7.5.3"],"GSS-SEC-POL-05":["ISO 9001|7.1.3","ISO 9001|7.5.3"],"GSS-SEC-POL-42":["ISO 9001|7.1.3","ISO 9001|7.5.3"],"GSS-ADM-POL-30":["ISO 9001|7.4","ISO 14001|7.4.1","ISO 45001|7.4.1"],"GSS-QMS-POL-32":["ISO 9001|7.4","ISO 14001|7.4.1","ISO 45001|7.4.1"],"GSS-QMS-POL-12":["ISO 9001|5.1.1"],"GSS-ADM-POL-34":["ISO 9001|5.1.1"],"GSS-QMS-POL-24":["ISO 9001|8.4"],"GSS-QMS-POL-24a":["ISO 9001|8.4"],"GSS-HR-POL-01":["ISO 9001|7.1.2"],"GSS-HR-POL-06":["ISO 9001|7.1.2"],"GSS-QMS-POL-28":["ISO 9001|7.1.2"]};
 const clHit=(k,cl)=>!!cl&&(k===cl||cl.startsWith(k+'.')||k.startsWith(cl+'.'));
 function evMap(std){
   const S=cache.sets||[],M=cache.meets||[],A=cache.audits||[];
@@ -487,7 +489,7 @@ function evMap(std){
     n=done.filter(a=>(a.clauses||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'completed audits');
     if(/^4\.[12]$/.test(k))add((cache.ctx||[]).length,'context records');
     if(k==='4.3'&&sc)add(1,'scope statement');
-    if(k==='5.2')add(pol,'policies');
+    n=cache.docs.filter(d=>(d.clauses||DOCCL[d.ref]||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'policies and documents');
     if(/^6\.2/.test(k))add(obj,'objectives');
     if(/^9\.2/.test(k))add(done.length,'completed audits');
     if(k==='9.3')add(mr.length,'management reviews');
