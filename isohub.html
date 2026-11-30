@@ -1081,29 +1081,32 @@ async function saveProg(id){
 async function autoProg(){
   const c=cyc().start;if(!c)return alert('Set and save the cycle start date first.');
   const all=items(),st=new Date(c),batch=db.batch();let n=0;
+  /* calendar month M (1-12) falling in cycle year y: first such month after the cycle start, plus y-1 years */
+  const calM=(y,M)=>{let d=new Date(st.getFullYear(),M-1,1);if(d<=st)d=new Date(st.getFullYear()+1,M-1,1);return new Date(d.getFullYear()+y-1,M-1,1)};
+  const FIXM=n=>/head office|office/i.test(n)?1:/dive/i.test(n)?2:/vessel|marine/i.test(n)?4:0; /* office Jan, dive Feb, vessels (marine) Apr */
   [1,2,3].forEach(y=>cache.depts.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach((d,i)=>{
     if(all.some(x=>x.dept===d.name&&x.year===y))return;
-    const m=new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
+    const m=FIXM(d.name)?calM(y,FIXM(d.name)):new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   const S9='ISO 9001',S14='ISO 14001',S45='ISO 45001';
-  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',4],['Competence and training','Competence, training and records across all departments (clause 7.2)',8],
-   ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',1,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
+  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',10],['Competence and training','Competence, training and records across all departments (clause 7.2)',12],
+   ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',11,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
    ['Environmental aspects and impacts','Aspects identified, significant aspects known and controlled (14001 clause 6.1.2)',3,[S14],[S14+'|6.1.2',S14+'|8.1']],
    ['Hazard identification and risk assessment','Hazards identified and risks assessed, including non-routine work (45001 clause 6.1.2)',5,[S45],[S45+'|6.1.2.1',S45+'|6.1.2.2',S45+'|8.1.2']],
-   ['Emergency preparedness and drills','Emergency arrangements and drills, especially on the vessels (14001 and 45001 clause 8.2)',7,[S14,S45],[S14+'|8.2',S45+'|8.2']],
-   ['Incident investigation and corrective actions','Incidents investigated and corrective actions closed (45001 clause 10.2)',9,[S45],[S45+'|10.2']],
-   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',10,[S45],[S45+'|5.4']]];
+   ['Emergency preparedness and drills','Emergency arrangements and drills, especially on the vessels (14001 and 45001 clause 8.2)',6,[S14,S45],[S14+'|8.2',S45+'|8.2']],
+   ['Incident investigation and corrective actions','Incidents investigated and corrective actions closed (45001 clause 10.2)',7,[S45],[S45+'|10.2']],
+   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',8,[S45],[S45+'|5.4']]];
   [1,2,3].forEach(y=>PROC.forEach(pr=>{
     if(all.some(x=>x.topic===pr[0]&&x.year===y))return;
-    const m=new Date(st.getFullYear()+y-1,st.getMonth()+pr[2],1);
+    const m=calM(y,pr[2]);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:'Process audit',topic:pr[0],dept:'',standards:pr[3]||STANDARDS.slice(),clauses:pr[4]||[],auditor:'',focus:pr[1],auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   /* higher-risk areas (dive and vessels) get a second visit part-way through each year */
   [1,2,3].forEach(y=>cache.depts.filter(d=>/dive|vessel/i.test(d.name)).forEach(d=>{
     if(all.some(x=>x.dept===d.name&&x.year===y&&x.second))return;
-    const m=new Date(st.getFullYear()+y-1,st.getMonth()+7,1);
+    const m=calM(y,/dive/i.test(d.name)?9:11);
     batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   if(!n)return alert('Everything is already planned in each year.');
-  if(!confirm('Create '+n+' audits: each department once a year, plus eight process audits each year (purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Months are spread across the year. Existing items are left alone and you can edit each one afterwards.'))return;
+  if(!confirm('Create '+n+' audits: each department once a year, plus eight process audits each year (purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Head Office is planned for January, Dive for February and Vessels for April; the rest are spread through the other months. Existing items are left alone and you can edit each one afterwards.'))return;
   await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
 }
 async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
