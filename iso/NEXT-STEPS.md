@@ -36,3 +36,5 @@ Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), cl
 - CSS: raised buttons, bars, dialogs, tabs, print and tables done; only a final look on real data before launch.
 - Long lists (7+ rows) now get a "Search this list..." box automatically (requests, findings, actions, documents, programme, objectives and so on). The legal register keeps its own filters.
 - Failed saves, uploads, loads and sign-ins now show a plain-English message (permission, signed out, connection, quota) instead of a raw code; unhandled Firebase errors show a dismissable banner.
+
+- Going live: see `iso/DEPLOY.md` (merge, Firebase console steps, rules to paste from `iso/rules/`, first run, and the phone test of the emailed links). Respondents can take photos and record or upload video; the pages work on phones and tablets.

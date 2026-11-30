@@ -1,0 +1,41 @@
+// ISOhub.PRO: Storage rules block.
+// PASTE THIS INSIDE your existing `match /b/{bucket}/o { ... }` block.
+// Do NOT replace your whole Storage rules file: the bucket is shared with other SafeSystems modules.
+// These rules read Firestore, so the first time you publish, Firebase asks you to grant Storage
+// access to Firestore. Say yes.
+
+function isoSAny() {
+  return request.auth != null
+    && firestore.exists(/databases/(default)/documents/iso_members/$(request.auth.uid));
+}
+function isoSIn(org) {
+  return isoSAny()
+    && org in firestore.get(/databases/(default)/documents/iso_members/$(request.auth.uid)).data.orgIds;
+}
+function isoSStaff(org) {
+  return isoSIn(org)
+    && firestore.get(/databases/(default)/documents/iso_members/$(request.auth.uid)).data.role in ['owner', 'auditor', 'admin'];
+}
+// Photos and documents up to 25 MB; videos up to 200 MB
+function isoOkFile() {
+  return (request.resource.size < 25 * 1024 * 1024
+          && request.resource.contentType.matches('image/.*|application/pdf|application/msword|application/vnd.*|text/.*'))
+      || (request.resource.size < 200 * 1024 * 1024
+          && request.resource.contentType.matches('video/.*'));
+}
+
+match /iso/{orgId}/evidence/{folder}/{file} {
+  // Staff read and write everything for the organisation
+  allow read: if isoSIn(orgId);
+  allow write: if isoSStaff(orgId) && isoOkFile();
+
+  // Respondents with no login: question set answers (folder = setId~questionId)
+  allow create: if folder.matches('.+~.+') && isoOkFile()
+    && firestore.get(/databases/(default)/documents/iso_auditsets/$(folder.split('~')[0])).data.orgId == orgId
+    && firestore.get(/databases/(default)/documents/iso_auditsets/$(folder.split('~')[0])).data.status == 'Sent';
+
+  // Respondents with no login: evidence requests (folder = req_requestId)
+  allow create: if folder.matches('req_.+') && isoOkFile()
+    && firestore.get(/databases/(default)/documents/iso_requests/$(folder.replace('req_', ''))).data.orgId == orgId
+    && firestore.get(/databases/(default)/documents/iso_requests/$(folder.replace('req_', ''))).data.status in ['Open', 'Returned'];
+}
