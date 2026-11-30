@@ -28,10 +28,9 @@ Emailed-link respondent page (`isohub-respond.html`) for question sets (?s=), cl
 - Confirm the diving wording on the Intertek scope record (diving is inside scope and audited by Intertek, per Stephen).
 - Agree objectives, scope and context with Jamie (draft objectives are loaded by a button in Certification > Objectives).
 - Enter last year's AFR hours and injuries, and first client questionnaire results, so KPIs show readings.
-- Small fix: CB view reads "1 issues".
 - Simplify navigation for a single full user; search and filter on long tables; friendlier messages when a save fails.
 - Optional emailed-link agreement for Jamie (typed name and date) on objectives, scope and context.
 - Automatic emails and reminders need an email service (Firebase Trigger Email extension, Blaze plan); until then the button opens your own mail app.
 - User admin (members and roles); read-only view for the CB auditor (printed CB summary works now).
 - Automatic weekly document scan (needs a decision on where text is held); optional per-organisation horizon scanning.
-- Overall CSS review before launch.
+- CSS: raised buttons, bars, dialogs, tabs, print and tables done; only a final look on real data before launch.
