@@ -406,6 +406,15 @@
                             </div>
                         </div>
 
+                        <div class="form-group" style="margin-top:16px">
+                            <label>How much do you need to assess?</label>
+                            <select id="fraScope" onchange="setScope(this.value)">
+                                <option value="full">Whole building / site (full form)</option>
+                                <option value="room">Single room / area (short form)</option>
+                            </select>
+                            <div style="font-size:13px;color:var(--text-muted);margin-top:2px">Choose the short form for one room, a changing area or a small space. For a room within a room, run the short form again for each space.</div>
+                        </div>
+
                         <div class="btn-group" style="justify-content:flex-end">
                             <button class="btn btn-primary" onclick="goToStep2()" id="btnStep1Next" disabled>Continue to Step 2 →</button>
                         </div>
@@ -622,7 +631,7 @@
                         <div class="btn-group" style="justify-content:flex-end;margin-top:20px">
                             <button class="btn btn-secondary" onclick="downloadAssessment()">📄 View / Print / Save PDF</button>
                             <button class="btn btn-secondary" onclick="downloadAssessment(); setTimeout(function(){fraEmailReport()},300)">✉ Email Report</button>
-                            <button class="btn btn-secondary" onclick="saveDraft()">💾 Save Draft</button>
+                            <button class="btn btn-secondary" onclick="saveDraft()" id="btnSaveDraft">💾 Save Draft</button>
                             <button class="btn btn-success" onclick="completeAssessment()">✓ Complete &amp; Save Assessment</button>
                         </div>
                     </div>
@@ -729,6 +738,8 @@ let companyName = '';
 let companyLocations = [];
 let userLocations = [];
 let selectedAssessType = null;
+let selectedScope = 'full'; // 'full' = whole building (all questions), 'room' = single room / area (short form)
+let editingStatus = null;   // status of a saved assessment that has been reopened for amending
 let currentAssessment = null;
 let allAssessments = [];
 let parkUnits = [];
@@ -1015,6 +1026,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     document.getElementById('fraReviewDate').value = review.toISOString().split('T')[0];
 
     // Build assessment form sections
+    applyScopeDefault();
     buildFormSections();
 
     // Init Firebase
@@ -1188,7 +1200,7 @@ function goToStep3() {
     document.getElementById('assessStep2').style.display = 'none';
     document.getElementById('assessStep3').style.display = 'block';
 
-    const typeLabel = selectedAssessType === 'parent' ? 'Site Assessment' : selectedAssessType === 'child' ? 'Unit/Building Assessment' : 'Standalone Assessment';
+    const typeLabel = (selectedAssessType === 'parent' ? 'Site Assessment' : selectedAssessType === 'child' ? 'Unit/Building Assessment' : 'Standalone Assessment') + (selectedScope === 'room' ? ' (Single room / area)' : '');
     document.getElementById('step3Title').textContent = name;
     document.getElementById('step3Sub').textContent = typeLabel + ' — ' + document.getElementById('fraAssessor').value;
 
@@ -1201,18 +1213,53 @@ function goBackStep2() {
     document.getElementById('assessStep2').style.display = 'block';
 }
 
+// ==================== SINGLE ROOM / AREA (SHORT FORM) ====================
+// The short form is the SAME questions, just fewer of them: these are the positions (in FRA_SECTIONS) that are kept.
+// Nothing in FRA_SECTIONS itself is changed, so the full assessment and every saved assessment are unaffected.
+const FRA_ROOM_KEEP = {
+    building:     [0, 1],
+    persons:      [0, 1, 2],
+    ignition:     [0, 1, 2, 3],
+    fuel:         [0, 1, 2],
+    detection:    [0, 2, 4],
+    firefighting: [0, 4],
+    escape:       [0, 1, 2, 3, 4, 5, 6, 7],
+    management:   [0, 1, 2, 3, 4],
+    dangerous:    [0]
+};
+function activeSections(scope) {
+    scope = scope || selectedScope;
+    if (scope !== 'room') return FRA_SECTIONS;
+    return FRA_SECTIONS.filter(s => FRA_ROOM_KEEP[s.id]).map(s => ({
+        id: s.id, num: s.num, title: s.title,
+        items: FRA_ROOM_KEEP[s.id].map(i => s.items[i]),
+        map: FRA_ROOM_KEEP[s.id]   // original question positions (used to find the "what to look for" help)
+    }));
+}
+function defaultScope() { return isFraOnlyAccess() ? 'room' : 'full'; }
+function applyScopeDefault() {
+    selectedScope = defaultScope();
+    const sel = document.getElementById('fraScope');
+    if (sel) sel.value = selectedScope;
+}
+function setScope(v) {
+    selectedScope = (v === 'room') ? 'room' : 'full';
+    buildFormSections(); // nothing is answered yet at this point (Step 1), so rebuilding is safe
+}
+
 // ==================== BUILD FORM SECTIONS ====================
 function buildFormSections() {
     const container = document.getElementById('fraFormSections');
     container.innerHTML = '';
 
-    FRA_SECTIONS.forEach(section => {
+    activeSections().forEach(section => {
         let itemsHtml = '';
         section.items.forEach((q, qi) => {
+            const hk = section.id + '-' + (section.map ? section.map[qi] : qi); // help is keyed on the original question position
             itemsHtml += `
             <div class="check-item" data-section="${section.id}" data-q="${qi}">
-                <div class="check-question">${section.num}.${qi + 1} — ${q}${FRA_HELP[section.id + '-' + qi] ? ` <button type="button" class="info-btn" onclick="toggleInfo(this)" title="What to look for" aria-label="What to look for">ⓘ</button>` : ''}</div>
-                ${FRA_HELP[section.id + '-' + qi] ? `<div class="info-panel">${FRA_HELP[section.id + '-' + qi]}</div>` : ''}
+                <div class="check-question">${section.num}.${qi + 1} — ${q}${FRA_HELP[hk] ? ` <button type="button" class="info-btn" onclick="toggleInfo(this)" title="What to look for" aria-label="What to look for">ⓘ</button>` : ''}</div>
+                ${FRA_HELP[hk] ? `<div class="info-panel">${FRA_HELP[hk]}</div>` : ''}
                 <div class="check-options">
                     <button class="check-opt" onclick="setCheck(this,'yes')">Yes ✓</button>
                     <button class="check-opt" onclick="setCheck(this,'partial')">Partial ⚠</button>
@@ -1483,7 +1530,7 @@ function generatePDF(data) {
     if (data.sections) {
         FRA_SECTIONS.forEach(sec => {
             const items = data.sections[sec.id];
-            if (!items) return;
+            if (!items || !items.length) return;
             let rowsHTML = '';
             items.forEach((item, i) => {
                 const ans = item.answer || '—';
@@ -1758,7 +1805,7 @@ function buildSafeFireReportHTML(data) {
 // ==================== SAVE / COMPLETE ====================
 function collectFormData() {
     const sections = {};
-    FRA_SECTIONS.forEach(section => {
+    activeSections().forEach(section => {
         const items = [];
         document.querySelectorAll(`#sec-${section.id} .check-item`).forEach((item, i) => {
             items.push({
@@ -1773,6 +1820,7 @@ function collectFormData() {
 
     return {
         type: selectedAssessType,
+        scope: selectedScope,
         parentId: selectedAssessType === 'child' ? document.getElementById('parentSelect').value : null,
         parkCode: currentPark,
         companyId: companyId || null,
@@ -1805,11 +1853,12 @@ function collectFormData() {
 
 async function saveDraft() {
     const data = collectFormData();
-    data.status = 'in-progress';
+    data.status = (editingStatus === 'complete') ? 'complete' : 'in-progress'; // amending a completed one keeps it completed
     try {
         showToast('Saving…', 'success');
         await uploadFraPhotos(data);
         if (currentAssessment) {
+            delete data.createdAt; delete data.createdBy; // amending: keep the original creation details
             await db.collection('fra-assessments').doc(currentAssessment).update(data);
         } else {
             const ref = await db.collection('fra-assessments').add(data);
@@ -1841,6 +1890,7 @@ async function completeAssessment() {
         showToast('Saving…', 'success');
         await uploadFraPhotos(data);
         if (currentAssessment) {
+            delete data.createdAt; delete data.createdBy; // amending: keep the original creation details
             await db.collection('fra-assessments').doc(currentAssessment).update(data);
         } else {
             const ref = await db.collection('fra-assessments').add(data);
@@ -2373,7 +2423,7 @@ function viewAssessment(id) {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px;margin-bottom:16px">
             <div><strong style="color:var(--text-muted)">Reference:</strong> ${a.reference || '—'}</div>
-            <div><strong style="color:var(--text-muted)">Type:</strong> ${(a.type || '').replace(/\b\w/g,l=>l.toUpperCase())}</div>
+            <div><strong style="color:var(--text-muted)">Type:</strong> ${(a.type || '').replace(/\b\w/g,l=>l.toUpperCase())}${a.scope === 'room' ? ' — Single room / area' : ''}</div>
             <div><strong style="color:var(--text-muted)">Assessor:</strong> ${a.assessor || '—'}</div>
             <div><strong style="color:var(--text-muted)">Date:</strong> ${a.dateOfAssessment || '—'}</div>
             <div><strong style="color:var(--text-muted)">Review:</strong> ${a.reviewDate || '—'}</div>
@@ -2389,10 +2439,87 @@ function viewAssessment(id) {
         <div class="btn-group" style="justify-content:center">
             <button class="btn btn-primary" onclick="downloadAssessment('${a.id}')">📄 View / Print / Save PDF</button>
             <button class="btn btn-secondary" onclick="downloadAssessment('${a.id}'); setTimeout(function(){fraEmailReport('${a.id}')},300)">✉ Email Report</button>
+            <button class="btn btn-secondary" onclick="editAssessment('${a.id}')">${a.status === 'complete' ? '✏ Amend' : '✏ Continue editing'}</button>
             <button class="btn btn-secondary" onclick="closeModal()">Close</button>
         </div>
     `;
     document.getElementById('modalOverlay').classList.add('show');
+}
+
+// ==================== REOPEN A SAVED ASSESSMENT TO CONTINUE / AMEND ====================
+function editAssessment(id) {
+    const a = allAssessments.find(x => x.id === id);
+    if (!a) return;
+    closeModal();
+    switchTab('new-assessment'); // starts from a clean form
+
+    selectedAssessType = a.type || 'standalone';
+    selectedScope = (a.scope === 'room') ? 'room' : 'full';
+    const scopeSel = document.getElementById('fraScope'); if (scopeSel) scopeSel.value = selectedScope;
+    currentAssessment = id;
+    editingStatus = a.status || null;
+    selectedUnit = a.selectedUnit || null;
+    buildFormSections();
+
+    const setVal = (elId, v) => { const e = document.getElementById(elId); if (e) e.value = (v === undefined || v === null) ? '' : v; };
+    setVal('fraName', a.name); setVal('fraPremType', a.premisesType || 'other');
+    setVal('fraAddress', a.address); setVal('fraLegislation', a.legislation || 'scotland');
+    setVal('fraAssessor', a.assessor);
+    const qSel = document.getElementById('fraQuals');
+    if (qSel) {
+        if (a.qualifications && !Array.from(qSel.options).some(o => o.value === a.qualifications)) {
+            const o = document.createElement('option'); o.value = a.qualifications; o.textContent = a.qualifications; qSel.appendChild(o);
+        }
+        qSel.value = a.qualifications || '';
+    }
+    setVal('fraDate', a.dateOfAssessment); setVal('fraReviewDate', a.reviewDate);
+    setVal('fraPrevRef', a.previousRef); setVal('fraRef', a.reference);
+    setVal('fraSummary', a.summary); setVal('fraSignature', a.signature);
+    if (a.signDate) setVal('fraSignDate', a.signDate);
+    setVal('fraOverrideRating', a.overrideRating); setVal('fraOverrideJustification', a.overrideJustification);
+    if (selectedAssessType === 'child') {
+        populateParentSelect();
+        setVal('parentSelect', a.parentId);
+    }
+
+    // Put every saved answer, comment and photo back exactly where it was
+    const order = { yes: 0, partial: 1, no: 2, na: 3 };
+    activeSections().forEach(sec => {
+        const saved = (a.sections && a.sections[sec.id]) || [];
+        document.querySelectorAll(`#sec-${sec.id} .check-item`).forEach((node, i) => {
+            const it = saved[i];
+            if (!it) return;
+            if (it.answer && order[it.answer] !== undefined) {
+                node.dataset.answer = it.answer;
+                const btns = node.querySelectorAll('.check-opt');
+                btns.forEach(b => b.className = 'check-opt');
+                if (btns[order[it.answer]]) btns[order[it.answer]].classList.add(it.answer);
+            }
+            node.querySelector('.check-comment').value = it.comment || '';
+            const box = node.querySelector('.check-photos');
+            (it.photos || []).forEach(src => {
+                const img = document.createElement('img');
+                img.src = src;
+                img.onclick = function() { window.open(this.src, '_blank'); };
+                box.appendChild(img);
+            });
+        });
+        updateSectionStatus(sec.id);
+    });
+    recalculateRiskScore();
+
+    // Go straight to the assessment questions
+    document.getElementById('assessStep1').style.display = 'none';
+    document.getElementById('assessStep2').style.display = 'none';
+    document.getElementById('assessStep3').style.display = 'block';
+    const typeLabel = (selectedAssessType === 'parent' ? 'Site Assessment' : selectedAssessType === 'child' ? 'Unit/Building Assessment' : 'Standalone Assessment') + (selectedScope === 'room' ? ' (Single room / area)' : '');
+    document.getElementById('step3Title').textContent = a.name || 'Assessment';
+    document.getElementById('step3Sub').textContent = typeLabel + ' — ' + (a.assessor || '');
+    renderIntelPanel();
+    const _sd = document.getElementById('btnSaveDraft');
+    if (_sd) _sd.textContent = (a.status === 'complete') ? '💾 Save Changes' : '💾 Save Draft';
+    showToast(a.status === 'complete' ? 'Assessment reopened — make your changes and save' : 'Draft reopened — carry on where you left off', 'success');
+    window.scrollTo(0, 0);
 }
 
 function startChildAssessment(parentId) {
@@ -2409,6 +2536,8 @@ function startChildAssessment(parentId) {
 function resetAssessmentForm() {
     selectedAssessType = null;
     currentAssessment = null;
+    editingStatus = null;
+    const _sd = document.getElementById('btnSaveDraft'); if (_sd) _sd.textContent = '💾 Save Draft';
     document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
     document.getElementById('btnStep1Next').disabled = true;
     document.getElementById('parentSelector').style.display = 'none';
@@ -2445,6 +2574,7 @@ function resetAssessmentForm() {
         const el = document.getElementById('secStatus-' + s.id);
         if (el) { el.className = 'sec-status empty'; el.textContent = 'Not started'; }
     });
+    applyScopeDefault();
     buildFormSections();
 }
 
