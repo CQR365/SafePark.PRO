@@ -161,6 +161,8 @@ match /iso_auditsets/{id} {
         && request.resource.data.status in ['Sent', 'Answered']
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['items', 'status', 'answeredAt', 'answeredByName']));
+  // Staff may delete a set that has not been answered yet (the app also checks there are no answers or files)
+  allow delete: if isoStaff(resource.data.orgId) && resource.data.status == 'Sent';
 }
 
 match /iso_surveys/{id} {

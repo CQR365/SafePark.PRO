@@ -695,6 +695,13 @@ function openAudit(id){
 }
 
 /* auditor's own checks on a question set: physical-check flag, verification note and evidence files */
+async function delSet(id){
+  const s=cache.sets.find(x=>x.id===id);if(!s||!isStaff())return;
+  if(s.status!=='Sent'||s.items.some((it,i)=>it.answer||(it.files||[]).length||it.phys||(it.ver||'').trim()||filesFor('auditset',id+'~'+it.qid).length||filesFor('auditver',id+'~'+it.qid).length))return alert('This set has answers, files or checks, so it cannot be deleted here.');
+  if(!confirm('Delete question set '+s.ref+' ('+s.dept+', '+s.items.length+' questions)? It has no answers or files. This cannot be undone.'))return;
+  try{await db.collection('iso_auditsets').doc(id).delete()}catch(e){return alert('Could not delete. The Firestore rule for deleting question sets may not be published yet. '+friendly(e))}
+  log('question set deleted',s.ref);closeDlg();await load();go('sets');
+}
 function readVer(){const s=window._set;s.items.forEach((it,i)=>{const p=$('qp_'+i),v=$('qv_'+i);if(!p||!v)return;
   const txt=v.value.trim();if(txt!==(it.ver||'')){it.verBy=me.name||me.email;it.verOn=new Date().toLocaleDateString('en-GB')}
   it.phys=p.checked;it.ver=txt});return s}
@@ -941,6 +948,7 @@ function openSet(id){
     <div><input type="file" id="qvu_${i}" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upVer('${id}',${i})">Upload my evidence</button> <button class="btn alt sm" onclick="reqFromItem('${id}',${i})">Request more evidence</button></div></div>`:''}</div>`}).join('')}</div>
   <div class="row">${canAns?`<button class="btn alt" onclick="saveSetAns('${id}',false)">Save draft</button><button class="btn" onclick="saveSetAns('${id}',true)">Submit answers</button>`:''}
   ${staff?`<button class="btn alt" onclick="saveVer('${id}')">Save my checks</button>`:''}
+  ${staff&&s.status==='Sent'?`<button class="btn alt" onclick="delSet('${id}')">Delete this question set</button>`:''}
   ${staff&&s.status!=='Sent'?`<button class="btn" onclick="confirmSet('${id}')">Confirm results and raise findings</button>`:''}
   <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
   window._set=s;

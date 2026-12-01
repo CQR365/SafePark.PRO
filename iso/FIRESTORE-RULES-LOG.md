@@ -108,3 +108,6 @@ Separate audit plan and report generators, other standards' layers, email remind
 ## 1 Dec 2026: Storage fix after first phone test
 - Symptom: respondent upload reached 100% then showed "Upload failed". Cause: `getDownloadURL()` needs read access and the respondent block only allowed `create`.
 - Fix: two `allow get` lines added to the respondent block (get only, never list, only while the set or request is open). Nothing else in his Storage rules changed.
+
+## 1 Dec 2026: delete for unanswered question sets
+- `iso_auditsets/{id}`: added `allow delete: if isoStaff(resource.data.orgId) && resource.data.status == 'Sent';`. The app only offers Delete when a set has no answers, files or checks. Nothing else in the rules changed.
