@@ -1029,9 +1029,67 @@ function mStrip(){
   const rows=STANDARDS.map(s=>{const l=held.filter(m=>m.type==='Management review'&&(m.standards||[]).includes(s)&&m.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<div>${s}: ${l?'<span class="pill done">last review '+esc(ukd(l.date))+'</span>':'<span class="pill bad">no management review in the last 12 months</span>'}</div>`}).join('');
   return `<div class="card"><b>Where we are</b> <span class="muted">(${held.length} meetings held)</span>${qBar('held meetings with minutes attached',p(mins,held.length))}${qBar('held meetings with no gaps against the checks below',p(ok,held.length))}<div style="margin-top:6px">${rows}</div></div>`;
 }
+/* monthly management review plan: standing items every month, one deep-dive topic a month, full annual review in December */
+const MFOCUS={1:['Internal audit programme and results',['Audit results, internal and external (9.2)','Audit programme for the year and who is auditing what','Findings from audits carried forward']],
+2:['Legal and other compliance obligations',['Legal register: laws not yet assessed and changes since last review (14001 6.1.3, 9.1.2; 45001 6.1.3)','Horizon scan updates','Permits, licences and registrations due']],
+3:['Risks, opportunities and environmental aspects',['Risks and opportunities and the effectiveness of actions taken (6.1)','Significant environmental aspects and their controls (14001 6.1.2)','Hazards and risk assessments (45001 6.1.2)']],
+4:['Health and safety performance',['Incidents, near misses and injury rates (45001 9.1, 10.2)','Consultation and participation of workers (45001 5.4)','Health and safety committee outputs']],
+5:['Customer satisfaction and external providers',['Customer satisfaction and feedback (9001 9.1.2)','Performance of external providers and contractors (8.4)','Client questionnaires returned']],
+6:['Objectives and KPIs, mid-year',['Progress against each objective and KPI (6.2, 9.1)','Objectives at risk and the actions needed','Process performance']],
+7:['Competence, resources and infrastructure',['Competence, training and awareness (7.2, 7.3)','Adequacy of resources (7.1)','Infrastructure and equipment, including examinations due']],
+8:['Nonconformities and corrective actions',['Nonconformities and corrective actions: open, overdue and closed (10.2)','Root causes and repeat issues','Effectiveness of corrective actions']],
+9:['Emergency preparedness and drills',['Emergency arrangements and drills carried out (8.2)','Spill and environmental emergency readiness (14001 8.2)','Lessons from drills and real events']],
+10:['Changes to context, interested parties and scope',['External and internal issues (4.1)','Needs and expectations of interested parties (4.2)','Scope of the system (4.3) and any changes in the work GSS does']],
+11:['Resources and opportunities for improvement',['Resources needed for next year','Opportunities for improvement raised and taken up','Preparation for the annual review']],
+12:['Annual management review: all required inputs',null]};
+function agendaFor(d){
+  const mo=+d.slice(5,7),F=MFOCUS[mo]||MFOCUS[1];
+  const prev=cache.meets.filter(x=>x.type==='Management review'&&x.date&&x.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const today=new Date().toISOString().slice(0,10);
+  const carried=((prev&&prev.actionsText)||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const openA=cache.actions.filter(a=>a.status!=='Closed');
+  const lateA=openA.filter(a=>a.due&&a.due<today).length,openF=cache.findings.filter(f=>f.status!=='Closed').length;
+  const nxt=items().filter(x=>!x.auditId&&x.planned&&x.planned>=d.slice(0,7)).sort((a,b)=>a.planned.localeCompare(b.planned)).slice(0,4).map(x=>x.planned+': '+(x.topic||x.dept||x.type));
+  const actSub=carried.map(x=>x).concat(openA.slice(0,8).map(a=>(a.ref||'')+' '+(a.action||'')+(a.owner?' ('+a.owner+')':'')+(a.due?' due '+ukd(a.due):'')));
+  if(openA.length>8)actSub.push('and '+(openA.length-8)+' more open actions in ISOhub');
+  const deep=F[1]?[F[0],F[1]]:['Annual review of all required inputs and outputs (9.3)',mAgenda('Management review',STANDARDS)];
+  return {prev,rows:[
+    ['Apologies and attendance; top management present',[]],
+    ['Actions from the last meeting (anything not closed carries into this meeting)',actSub.length?actSub:['No actions carried forward']],
+    ['Incidents and near misses since the last meeting',[]],
+    ['Findings and corrective actions: '+openF+' open, '+lateA+' action'+(lateA===1?'':'s')+' overdue',[]],
+    ['Audits done since the last meeting and next due',nxt],
+    ['Focus this month: '+deep[0],deep[1]],
+    ['Changes affecting the management system (context, scope, legal, people, equipment)',[]],
+    ['Decisions and actions agreed (who, what, by when)',[]],
+    ['Date of the next meeting',[]]]};
+}
+function agendaHtml(d){const A=agendaFor(d);return '<ul>'+A.rows.map(r=>'<li>'+esc(r[0])+(r[1].length?'<ul>'+r[1].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</li>').join('')+'</ul>'}
+function planMeet(){
+  const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+1,1),def=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';
+  openDlg(`<h3>Plan the next management review</h3>
+  <div class="row"><div><label>Meeting date</label><input id="pm_d" type="date" value="${def}" onchange="$('pm_a').innerHTML=agendaHtml(this.value)"></div></div>
+  <p class="muted">Agenda only, as bullet points. Anything from last month's actions that is not closed appears under actions from the last meeting. Your supporting notes stay in your own document.</p>
+  <div id="pm_a" style="max-height:52vh;overflow:auto;border:1px solid #ccc;padding:6px 10px">${agendaHtml(def)}</div>
+  <div class="row"><button class="btn" onclick="printAgenda()">Print agenda</button><button class="btn alt" onclick="addPlanned()">Add to meetings as Planned</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+function printAgenda(){
+  const d=$('pm_d').value;if(!d)return alert('Choose the meeting date.');const A=agendaFor(d);
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId,w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Management Review Agenda ${esc(ukd(d))}</title><style>body{font:13px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0}.hd{border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:12px}li{margin:5px 0}ul ul{margin-top:3px}@media print{body{margin:12mm}}</style></head><body>
+  <div class="hd"><h1>Management Review Agenda</h1><div>${esc(org)} · ${esc(ukd(d))}</div></div>
+  ${A.prev&&A.prev.attendees?'<p><b>Attendees:</b> '+esc(A.prev.attendees)+'</p>':''}${agendaHtml(d)}<script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
+}
+async function addPlanned(){
+  const d=$('pm_d').value;if(!d)return alert('Choose the meeting date.');
+  if(cache.meets.some(x=>x.type==='Management review'&&x.date===d))return alert('A management review is already recorded for that date.');
+  const A=agendaFor(d),p=A.prev||{};
+  await db.collection(C.meets).add({orgId,type:'Management review',date:d,status:'Planned',myRole:'Chaired',standards:[...STANDARDS],chair:p.chair||'',attendees:p.attendees||'',topMgmt:false,inputs:[],decisions:'',actionsText:'',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  log('management review planned',d);closeDlg();await load();go('meet');
+}
 function renderMeet(){
   const M=(cache.meets||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button></p>':''}${mStrip()}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button> <button class="btn alt" onclick="planMeet()">Plan next management review</button></p>':''}${mStrip()}
   <div class="card"><table><tr><th>Date</th><th>Meeting</th><th>Standards</th><th>My part</th><th>Status</th><th>Files</th><th>Checks</th><th></th></tr>
   ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
 }
