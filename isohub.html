@@ -448,7 +448,7 @@ async function loadLibrary(){
 async function renderLegal(){
   const lib=await loadLibrary();
   const tab=(k,t)=>`<button class="btn ${legalTab===k?'':'alt'}" onclick="legalTab='${k}';renderLegal()">${t}</button> `;
-  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}${tab('docs','Documents ('+cache.docs.length+')')}${me.role==='owner'&&legalTab==='register'?'<button class="btn alt sm" onclick="preloadRegister()">Load GSSP register</button>':''}</p>`;
+  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}${tab('docs','Documents ('+cache.docs.length+')')}${me.role==='owner'&&legalTab==='register'?'<button class="btn alt sm" onclick="preloadRegister()">Load GSSP register</button>':''}${me.role==='owner'&&legalTab==='register'&&cache.legal.some(l=>!l.whyApplies)?'<button class="btn alt sm" onclick="fillApplicability()">Fill why and where it applies</button>':''}</p>`;
   h+=legalTab==='register'?legalRegisterHtml():legalTab==='docs'?docsHtml():legalLibraryHtml(lib);
   $('main').innerHTML=h;
 }
@@ -524,6 +524,23 @@ async function saveLegal(id){
 async function removeLaw(id){
   if(!confirm('Remove this law from your register?'))return;
   await db.collection(C.legal).doc(id).delete();log('law removed',id);closeDlg();await load();go('legal');
+}
+/* One-off: fill "Why it applies" and "Where it applies" from the Airtable register (Direct/Indirect, relevance text) and the topic group. Fills blanks only. */
+async function fillApplicability(){
+  if(me.role!=='owner')return;let A={};
+  try{A=await (await fetch('iso/legal-applicability.json')).json()}catch(_){return alert('Could not read the applicability file.')}
+  const dn=n=>((cache.depts||[]).map(d=>d.name).find(x=>x&&new RegExp(n,'i').test(x)))||null;
+  const nm={'Head Office':dn('head|office'),'Dive':dn('dive|diving'),'Vessels':dn('vessel|marine|ops')};
+  const todo=cache.legal.filter(l=>A[l.libraryId]&&(!l.whyApplies||!(l.whereApplies||[]).length));
+  if(!todo.length)return alert('Nothing to fill: every matching law already has these recorded.');
+  if(!confirm('Fill "Why it applies" and "Where it applies" for '+todo.length+' laws? Only blank boxes are filled; nothing you have written is changed.'))return;
+  for(let i=0;i<todo.length;i+=400){const b=db.batch();
+    todo.slice(i,i+400).forEach(l=>{const a=A[l.libraryId],u={updatedBy:me.uid,updatedAt:ts()};
+      if(!l.whyApplies)u.whyApplies=a.why;
+      if(!(l.whereApplies||[]).length)u.whereApplies=a.where.map(w=>nm[w]||w);
+      b.update(db.collection(C.legal).doc(l.id),u)});
+    await b.commit()}
+  log('applicability filled',todo.length+' laws');await load();go('legal');
 }
 async function preloadRegister(){
   const lib=await loadLibrary();let P=[];
