@@ -182,14 +182,17 @@ async function onUser(u){
 }
 function showFatal(t){$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('loginMsg').innerHTML='<div class="msg">'+t+'</div>'}
 
-async function load(){
+async function load(quiet){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
     const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy,hr]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys),q(C.hours)]);
     cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy,hours:hr};
-  }catch(e){return $('main').innerHTML='<div class="msg">Could not load data. '+esc(friendly(e))+'</div>'}
-  buildNav();render();
+  }catch(e){if(quiet)return;return $('main').innerHTML='<div class="msg">Could not load data. '+esc(friendly(e))+'</div>'}
+  window._loadedAt=new Date();buildNav();render();
 }
+/* keep the page current so emailed-link answers appear without a manual refresh. Skipped while a dialog is open, a field is being typed in, or a search box has text, so nothing you are entering is lost. */
+function autoRefresh(){if(document.hidden||typeof me==='undefined'||!me||$('dlg').open)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if([...document.querySelectorAll('input.tf')].some(x=>x.value))return;load(true)}
+setInterval(autoRefresh,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
 function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
 function buildNav(){
   const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['meet','Meetings'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon'],['cb','CB view']];if(isStaff())tabs.push(['setup','Setup']);
@@ -210,7 +213,7 @@ function dash(){
   const openF=F.filter(f=>f.status!=='Closed');
   const openA=A.filter(a=>a.status!=='Closed');
   const late=openA.filter(a=>a.due&&a.due<today);
-  $('main').innerHTML=`<h3 class="sec">Needs your attention</h3><div class="kpis">
+  $('main').innerHTML=`<p class="muted" style="text-align:right;margin:0">Updated ${window._loadedAt?window._loadedAt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''} (refreshes itself every minute) <button class="btn sm alt" onclick="load()">Refresh now</button></p><h3 class="sec">Needs your attention</h3><div class="kpis">
     <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${open.length}</b>requests waiting for an answer</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
     <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${toReview.length}</b>answers to review</div>
