@@ -74,6 +74,26 @@ match /iso_providers/{id} {
   allow create: if isoStaff(request.resource.data.orgId);
   allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
 }
+match /iso_provider_forms/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.stage in ['Open', 'Returned']
+        && request.resource.data.stage in [resource.data.stage, 'Submitted']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['submission', 'submittedByName', 'submittedOn', 'stage']));
+}
+match /iso_provider_finance/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.status == 'Sent'
+        && request.resource.data.status in ['Approved', 'Returned']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'decidedByName', 'decidedOn', 'comment', 'finance']));
+}
 match /iso_context/{id} {
   allow read: if isoIn(resource.data.orgId);
   allow create: if isoStaff(request.resource.data.orgId);

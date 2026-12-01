@@ -59,6 +59,8 @@ function boot(){
   const qp=new URLSearchParams(location.search);SID=qp.get('s');
   if(qp.get('c'))return bootSurvey(qp.get('c'));
   if(qp.get('r'))return bootReq(qp.get('r'));
+  if(qp.get('p'))return bootProv(qp.get('p'));
+  if(qp.get('f'))return bootFin(qp.get('f'));
   if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
   db.collection('iso_auditsets').doc(SID).get().then(d=>{
     if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
@@ -177,6 +179,104 @@ async function saveReqA(submit){
   $('rq_sv').textContent='Saving…';
   try{await db.collection('iso_requests').doc(RID).update(upd);if(submit){RQ.status='Answered';RQ.answeredByName=nm;drawReq();window.scrollTo(0,0)}else $('rq_sv').textContent='Saved. You can return to the same link later.'}
   catch(e){$('rq_sv').textContent='Could not save. Check your connection and try again. Your answer is still on this page.'}
+}
+
+/* ----- provider details form (?p=ID) and finance review (?f=ID) ----- */
+const PDOCT=['Public liability insurance','Employers liability insurance','Professional indemnity insurance','ISO 9001 certificate','ISO 14001 certificate','ISO 45001 certificate','Contractor scheme (SafeContractor, CHAS, Constructionline)','Diving, lifting or other competence certificate','Equipment examination or calibration certificate','Other'];
+let PF=null,PFID=null;
+function bootProv(id){
+  PFID=id;db.collection('iso_provider_forms').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This form could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    PF=d.data();PF.submission=PF.submission||{docs:[]};PF.submission.docs=PF.submission.docs||[];drawProv();
+  }).catch(()=>msg('Could not open the form. Check your connection and try again.'));
+}
+const pfLocked=()=>PF.stage!=='Open'&&PF.stage!=='Returned';
+function pfIn(k,label,type){const L=pfLocked();return `<label>${label}</label><input type="${type||'text'}" id="pf_${k}" value="${esc(PF.submission[k]||'')}" ${L?'disabled':''} oninput="PF.submission['${k}']=this.value">`}
+function drawProv(){
+  $('ttl').textContent=(PF.orgName||'Supplier')+' · supplier details';const L=pfLocked(),S=PF.submission;
+  $('main').innerHTML=`<div class="card"><b>${esc(PF.name)}</b><div class="muted">${esc(PF.orgName||'')} has asked you to complete your details and upload your certificates and insurance. It takes about ten minutes. Your answers are saved when you press the buttons at the bottom.</div>
+  ${PF.message?'<div class="msg" style="margin-top:8px">'+esc(PF.message)+'</div>':''}</div>
+  ${PF.stage==='Returned'&&PF.returnNote?'<div class="msg">Please correct or add the following: '+esc(PF.returnNote)+'</div>':''}
+  ${L?'<div class="msg ok">Your details have been sent'+(PF.submittedByName?' by '+esc(PF.submittedByName):'')+'. Thank you. You will hear from us if anything else is needed.</div>':''}
+  <div class="card"><b>Your company</b>${pfIn('company','Company or trading name')}${pfIn('tradingAs','Registered company name, if different')}${pfIn('address','Registered address')}${pfIn('companyNo','Company registration number (or "sole trader")')}${pfIn('vatNo','VAT number (or "not VAT registered")')}${pfIn('services','What you will provide to us')}
+  <label>Are you self-employed?</label><select id="pf_se" ${L?'disabled':''} onchange="PF.submission.selfEmployed=this.value"><option value=""></option><option ${S.selfEmployed==='Yes'?'selected':''}>Yes</option><option ${S.selfEmployed==='No'?'selected':''}>No</option></select></div>
+  <div class="card"><b>Who we should contact</b>${pfIn('contactName','Name')}${pfIn('contactRole','Role')}${pfIn('contactEmail','Email','email')}${pfIn('phone','Phone','tel')}</div>
+  <div class="card"><b>Certificates and insurance</b><div class="muted">Add each one you hold: the type, who issued it, the reference and the expiry date, then attach a copy (photo or PDF). Public liability and employers liability insurance are normally needed.</div>
+  <div id="pf_docs"></div>${L?'':'<button class="btn alt" onclick="addPDoc()">+ Add a certificate or insurance</button>'}</div>
+  ${L?'':`<div class="card"><label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink)"><input type="checkbox" id="pf_dec" style="margin-top:4px" ${S.declaration?'checked':''} onchange="PF.submission.declaration=this.checked"> I confirm that the information and documents I have given are correct and up to date.</label>
+  <label>Your name</label><input type="text" id="pf_nm" value="${esc(PF.submittedByName||S.contactName||'')}">
+  <button class="btn alt" onclick="savePF(false)">Save and finish later</button><button class="btn" onclick="savePF(true)">Send to ${esc(PF.orgName||'us')}</button><div id="pf_sv" class="muted"></div></div>`}`;
+  drawPDocs();
+}
+function pdocFiles(d){return (d.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
+function drawPDocs(){
+  const L=pfLocked();
+  $('pf_docs').innerHTML=PF.submission.docs.map((d,i)=>`<div class="card" style="margin:8px 0;background:#fafcfd"><label>Type</label><select ${L?'disabled':''} onchange="PF.submission.docs[${i}].type=this.value">${PDOCT.map(t=>`<option ${d.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select>
+  <label>Issued by (insurer or body)</label><input type="text" value="${esc(d.issuer||'')}" ${L?'disabled':''} oninput="PF.submission.docs[${i}].issuer=this.value">
+  <label>Policy or certificate reference</label><input type="text" value="${esc(d.ref||'')}" ${L?'disabled':''} oninput="PF.submission.docs[${i}].ref=this.value">
+  <label>Expiry date</label><input type="date" value="${esc(d.expiry||'')}" ${L?'disabled':''} onchange="PF.submission.docs[${i}].expiry=this.value">
+  <div id="pdf${i}">${pdocFiles(d)}</div>${L?'':`<label class="btn alt pkb" style="margin-top:6px"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg>Attach a photo or file<small>Photo, PDF or document</small><input type="file" multiple accept="image/*,${DOCS}" onchange="upPDoc(${i},this)"></label><div class="muted" id="pus${i}"></div><button class="btn alt sm" onclick="rmPDoc(${i})">Remove this one</button>`}</div>`).join('')||'<div class="muted">None added yet.</div>';
+}
+function addPDoc(){PF.submission.docs.push({type:PDOCT[0],issuer:'',ref:'',expiry:'',files:[]});drawPDocs()}
+function rmPDoc(i){if(!confirm('Remove this entry?'))return;PF.submission.docs.splice(i,1);drawPDocs()}
+async function upPDoc(i,input){
+  const d=PF.submission.docs[i];if(!input.files.length)return;d.files=d.files||[];$('pus'+i).textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${PF.orgId}/evidence/pf_${PFID}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const url=await putFile(path,f,$('pus'+i));d.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}
+    catch(e){alert('Upload failed for '+f.name+'. Check your connection and try again.')}
+  }
+  input.value='';$('pus'+i).textContent='';$('pdf'+i).innerHTML=pdocFiles(d);
+  try{await db.collection('iso_provider_forms').doc(PFID).update({submission:PF.submission})}catch(_){}
+}
+async function savePF(submit){
+  const nm=$('pf_nm').value.trim(),S=PF.submission;
+  if(submit){
+    if(!nm)return alert('Please enter your name.');
+    if(!(S.company||'').trim()||!(S.address||'').trim()||!(S.contactEmail||'').trim())return alert('Please complete your company name, address and contact email.');
+    if(!S.declaration)return alert('Please tick the confirmation at the bottom.');
+    if(S.docs.some(d=>!d.expiry||!(d.files||[]).length))return alert('Each certificate or insurance needs an expiry date and an attached copy. Remove any entry you do not need.');
+    if(!confirm('Send your details? You will not be able to change them afterwards.'))return;
+  }
+  const upd={submission:S,submittedByName:nm};if(submit){upd.stage='Submitted';upd.submittedOn=new Date().toISOString().slice(0,10)}
+  $('pf_sv').textContent='Saving…';
+  try{await db.collection('iso_provider_forms').doc(PFID).update(upd);if(submit){PF.stage='Submitted';PF.submittedByName=nm;drawProv();window.scrollTo(0,0)}else $('pf_sv').textContent='Saved. You can close this page and return to the same link later.'}
+  catch(e){$('pf_sv').textContent='Could not save. Check your connection and try again. Your details are still on this page.'}
+}
+let FN=null,FNID=null;
+function bootFin(id){
+  FNID=id;db.collection('iso_provider_finance').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This review could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    FN=d.data();drawFin();
+  }).catch(()=>msg('Could not open the review. Check your connection and try again.'));
+}
+function drawFin(){
+  $('ttl').textContent=(FN.orgName||'Supplier')+' · finance review';const L=FN.status!=='Sent',S=FN.summary||{},F=FN.finance||{};
+  const row=(a,b)=>b?`<tr><td style="color:var(--mute);width:38%;padding:3px 0">${esc(a)}</td><td>${esc(b)}</td></tr>`:'';
+  $('main').innerHTML=`<div class="card"><b>${esc(FN.name)}</b><div class="muted">New supplier approved by ${esc(FN.approvedByName||'compliance')} on ${esc(ukd(FN.approvedOn))}. Please complete the finance checks and approve or return it.</div></div>
+  <div class="card"><b>Details given by the supplier</b><table style="width:100%;font-size:15px">${row('Company',S.company)}${row('Registered name',S.tradingAs)}${row('Address',S.address)}${row('Company number',S.companyNo)}${row('VAT number',S.vatNo)}${row('Self-employed',S.selfEmployed)}${row('Provides',S.services||FN.supplies)}${row('Used by',FN.dept)}${row('Contact',[S.contactName,S.contactRole].filter(Boolean).join(', '))}${row('Email',S.contactEmail)}${row('Phone',S.phone)}</table></div>
+  ${(FN.docs||[]).length?'<div class="card"><b>Certificates and insurance</b>'+FN.docs.map(d=>`<div style="margin:6px 0">${esc(d.type)}${d.issuer?' · '+esc(d.issuer):''}${d.ref?' · '+esc(d.ref):''} · expires ${esc(ukd(d.expiry))}${(d.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>`).join('')+'</div>':''}
+  ${FN.complianceNote?'<div class="card"><b>Compliance note</b><div>'+esc(FN.complianceNote)+'</div></div>':''}
+  ${L?'<div class="msg ok">This review has been '+esc(FN.status.toLowerCase())+(FN.decidedByName?' by '+esc(FN.decidedByName):'')+'. Thank you.</div>':`<div class="card"><b>Finance checks</b>
+  <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fn_c1" ${F.company?'checked':''}> Company details checked</label>
+  <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fn_c2" ${F.vat?'checked':''}> VAT number checked</label>
+  <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fn_c3" ${F.credit?'checked':''}> Credit check satisfactory</label>
+  <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fn_c4" ${F.bank?'checked':''}> Bank details verified and supplier set up</label>
+  <label>Supplier code</label><input type="text" id="fn_code" value="${esc(F.code||'')}"><label>Payment terms</label><input type="text" id="fn_terms" value="${esc(F.terms||'')}">
+  <label>Comment (needed if you return it)</label><textarea id="fn_cm"></textarea><label>Your name</label><input type="text" id="fn_nm">
+  <button class="btn" onclick="saveFin('Approved')">Approve supplier</button><button class="btn alt" onclick="saveFin('Returned')">Return to compliance</button><div id="fn_sv" class="muted"></div></div>`}`;
+}
+async function saveFin(st){
+  const nm=$('fn_nm').value.trim(),cm=$('fn_cm').value.trim();
+  if(!nm)return alert('Please enter your name.');
+  if(st==='Returned'&&!cm)return alert('Please say why you are returning it.');
+  if(st==='Approved'&&![1,2,3,4].every(n=>$('fn_c'+n).checked))return alert('Please complete all four finance checks before approving, or return it with a comment.');
+  if(!confirm((st==='Approved'?'Approve this supplier?':'Return this to compliance?')+' You will not be able to change it afterwards.'))return;
+  const upd={status:st,decidedByName:nm,decidedOn:new Date().toISOString().slice(0,10),comment:cm,finance:{company:$('fn_c1').checked,vat:$('fn_c2').checked,credit:$('fn_c3').checked,bank:$('fn_c4').checked,code:$('fn_code').value.trim(),terms:$('fn_terms').value.trim()}};
+  $('fn_sv').textContent='Saving…';
+  try{await db.collection('iso_provider_finance').doc(FNID).update(upd);FN.status=st;FN.decidedByName=nm;drawFin();window.scrollTo(0,0)}
+  catch(e){$('fn_sv').textContent='Could not save. Check your connection and try again.'}
 }
 boot();
 </script>

@@ -111,3 +111,9 @@ Separate audit plan and report generators, other standards' layers, email remind
 
 ## 1 Dec 2026: delete for unanswered question sets
 - `iso_auditsets/{id}`: added `allow delete: if isoStaff(resource.data.orgId) && resource.data.status == 'Sent';`. The app only offers Delete when a set has no answers, files or checks. Nothing else in the rules changed.
+
+## 1 Dec 2026: provider onboarding
+- New `iso_provider_forms/{id}`: provider details form emailed by link (`isohub-respond.html?p=ID`). Unauthenticated `get`; unauthenticated `update` only while stage is Open or Returned, only keys `submission`, `submittedByName`, `submittedOn`, `stage`, and stage may only become Submitted. Org members list; staff create and update.
+- New `iso_provider_finance/{id}`: finance review emailed by link (`?f=ID`), sent only after compliance approval. Unauthenticated `get`; unauthenticated `update` only while status is Sent, only keys `status`, `decidedByName`, `decidedOn`, `comment`, `finance`, and status may only become Approved or Returned. Staff create and update.
+- Storage: respondent create and get on `iso/{orgId}/evidence/pf_{formId}/...` only while the form is Open or Returned.
+- `iso_providers` documents gain optional fields (stage, formId, financeId, docs, submission etc). No rule change: staff update is fields-open.

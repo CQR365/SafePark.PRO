@@ -1694,13 +1694,14 @@ const PSTAT=['Proposed','Approved','Conditional','Suspended','Removed'];
 const PCRIT=['High','Medium','Low'];
 let pvf='';
 function renderProv(){
+  if(isStaff()&&!window._pvSync){window._pvSync=1;syncProviders().then(n=>{if(n&&view==='prov')renderProv()}).catch(()=>{})}
   const today=new Date().toISOString().slice(0,10),P=cache.providers.filter(x=>!pvf||x.status===pvf).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const due=cache.providers.filter(x=>x.status!=='Removed'&&x.reviewDue&&x.reviewDue<today).length;
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openProv()">+ Add external provider</button></p>':''}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="inviteProv()">+ Invite a provider to apply</button> <button class="btn alt" onclick="openProv()">+ Add external provider manually</button></p>':''}
   <div class="card"><div class="row"><div style="max-width:300px"><label>Status</label><select onchange="pvf=this.value;renderProv()"><option value="">All (${cache.providers.length})</option>${PSTAT.map(x=>`<option ${pvf===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
   ${due?`<div class="msg">${due} provider review${due>1?'s are':' is'} overdue.</div>`:''}
-  <table><tr><th>Provider</th><th>Type</th><th>Supplies</th><th>Department</th><th>Criticality</th><th>Status</th><th>Review due</th><th></th></tr>
-  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td><button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
+  <table><tr><th>Provider</th><th>Type</th><th>Supplies</th><th>Department</th><th>Criticality</th><th>Status</th><th>Stage</th><th>Certificates</th><th>Review due</th><th></th></tr>
+  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${esc(x.stage||'')}</td><td>${certCell(x)}</td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td>${isStaff()?provBtns(x):''}<button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="10" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
 }
 function openProv(id){
   const x=id?cache.providers.find(v=>v.id===id):{kind:PKIND[0],status:'Proposed',crit:'Medium'};if(!x)return;
@@ -1719,6 +1720,131 @@ function openProv(id){
   ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('provider','${id}')">Upload selected</button></p>`:''}
   <div class="row">${can?`<button class="btn" onclick="saveProv('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
 }
+
+/* ---------- Provider onboarding: invite, compliance review, finance review, approved list, update requests ---------- */
+const provLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?p='+id;
+const finLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?f='+id;
+const addDays=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+function certState(d){const t=new Date().toISOString().slice(0,10);return !d.expiry?'none':d.expiry<t?'expired':d.expiry<=addDays(60)?'soon':'ok'}
+function certCell(x){
+  const L=(x.docs||[]).filter(d=>d.expiry);if(!L.length)return '<span class="muted">None held</span>';
+  const bad=L.filter(d=>certState(d)==='expired'),soon=L.filter(d=>certState(d)==='soon');
+  if(bad.length)return `<span class="pill open">${bad.length} expired</span>`;
+  if(soon.length)return `<span class="pill open">${soon.length} expiring soon</span>`;
+  return `<span class="pill done">${L.length} in date</span>`;
+}
+function provBtns(x){
+  let h='';
+  if(x.stage==='Submitted'||x.stage==='Finance returned')h+=`<button class="btn sm" onclick="reviewProv('${x.id}')">Review</button> `;
+  if(x.formId&&(x.stage==='Listed'||x.stage==='Invited'||x.stage==='Returned'))h+=`<button class="btn sm alt" onclick="reqUpdate('${x.id}')">${x.stage==='Listed'?'Request update':'Resend link'}</button> `;
+  return h;
+}
+function inviteProv(){
+  const kinds=PKIND.map(k=>`<option>${k}</option>`).join('');
+  openDlg(`<h3>Invite a provider to apply</h3>
+  <p class="muted">They get a link, with no login, to give their details and upload their certificates and insurance. You review it first, then it goes to finance by email.</p>
+  <div class="row"><div><label>Provider name</label><input id="iv_n"></div><div><label>Type</label><select id="iv_k">${kinds}</select></div></div>
+  <div class="row"><div><label>Their contact name</label><input id="iv_cn"></div><div><label>Their email</label><input id="iv_e" type="email"></div></div>
+  <label>What they will provide</label><input id="iv_s">
+  <div class="row"><div><label>Department using them</label><select id="iv_d"><option value=""></option>${cache.depts.map(d=>`<option>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Criticality to the service</label><select id="iv_c">${PCRIT.map(k=>`<option ${k==='Medium'?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <label>Email of the person or department using them (copied in on update requests)</label><input id="iv_u" type="email">
+  <label>Message to the provider (optional)</label><textarea id="iv_m"></textarea>
+  <div class="row"><button class="btn" onclick="saveInvite()">Create and open email</button><button class="btn alt" onclick="closeDlg()">Cancel</button></div>`);
+}
+async function saveInvite(){
+  const n=$('iv_n').value.trim(),e=$('iv_e').value.trim();
+  if(!n)return alert('Enter the provider name.');if(!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a valid email address for the provider.');
+  const org=(orgs[orgId]&&orgs[orgId].name)||'',nm=$('iv_cn').value.trim();
+  const p={orgId,name:n,kind:$('iv_k').value,supplies:$('iv_s').value.trim(),dept:$('iv_d').value,crit:$('iv_c').value,status:'Proposed',stage:'Invited',contact:[nm,e].filter(Boolean).join(', '),contactEmail:e,userEmail:$('iv_u').value.trim(),createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()};
+  const pr=await db.collection(C.providers).add(p);
+  const f=await db.collection('iso_provider_forms').add({orgId,orgName:org,providerId:pr.id,name:n,message:$('iv_m').value.trim(),stage:'Open',submission:{docs:[]},createdBy:me.uid,createdAt:ts()});
+  await pr.update({formId:f.id});
+  log('provider invited',n);closeDlg();await load();go('prov');
+  mailProv(f.id,e,nm,'invite',p.userEmail);
+}
+function mailProv(formId,to,nm,kind,cc,note){
+  const org=(orgs[orgId]&&orgs[orgId].name)||'us';
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+(kind==='invite'?org+' would like to add you to its list of approved providers. Please complete your details and upload your certificates and insurance here, no login needed:\n':kind==='return'?'Thank you for your details. Before we can approve you we need the following corrected or added:\n\n'+note+'\n\nPlease use the same link:\n':'We are updating our records. Please check your details and upload any new or renewed certificates and insurance here:\n'+(note?'\n'+note+'\n\n':''))+provLink(formId)+'\n\nYou can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  window.location.href='mailto:'+encodeURIComponent(to)+'?'+(cc?'cc='+encodeURIComponent(cc)+'&':'')+'subject='+encodeURIComponent(kind==='invite'?'Supplier approval: please complete your details':kind==='return'?'Supplier approval: corrections needed':'Please update your certificates and insurance')+'&body='+encodeURIComponent(body);
+}
+async function syncProviders(){
+  let n=0;
+  for(const x of cache.providers){
+    try{
+      if(x.formId&&(x.stage==='Invited'||x.stage==='Returned')){
+        const f=await db.collection('iso_provider_forms').doc(x.formId).get();
+        if(f.exists&&f.data().stage==='Submitted'){const d=f.data(),S=d.submission||{};
+          await db.collection(C.providers).doc(x.id).update({stage:'Submitted',submission:S,submittedByName:d.submittedByName||'',submittedOn:d.submittedOn||'',updatedAt:ts()});n++}
+      }
+      if(x.financeId&&x.stage==='With finance'){
+        const f=await db.collection('iso_provider_finance').doc(x.financeId).get();
+        if(f.exists&&f.data().status!=='Sent'){const d=f.data();
+          if(d.status==='Approved'){
+            const dates=(x.docs||[]).map(c=>c.expiry).filter(Boolean).sort();
+            await db.collection(C.providers).doc(x.id).update({stage:'Listed',status:'Approved',approvedOn:d.decidedOn||new Date().toISOString().slice(0,10),reviewDue:addDays(365),financeBy:d.decidedByName||'',financeOn:d.decidedOn||'',financeData:d.finance||{},financeNote:d.comment||'',updatedAt:ts()});
+          }else await db.collection(C.providers).doc(x.id).update({stage:'Finance returned',financeBy:d.decidedByName||'',financeNote:d.comment||'',updatedAt:ts()});
+          n++}
+      }
+    }catch(e){}
+  }
+  if(n)await load();
+  return n;
+}
+function reviewProv(id){
+  const x=cache.providers.find(v=>v.id===id);if(!x)return;const S=x.submission||{},D=S.docs||[];
+  const row=(a,b)=>b?`<tr><td class="muted" style="width:34%">${esc(a)}</td><td>${esc(b)}</td></tr>`:'';
+  const st={ok:'in date',soon:'expires within 60 days',expired:'EXPIRED',none:'no expiry given'};
+  window._rvDocs=D;
+  openDlg(`<h3>Review: ${esc(x.name)}</h3>
+  ${x.stage==='Finance returned'?`<div class="msg">Finance returned this${x.financeBy?' ('+esc(x.financeBy)+')':''}: ${esc(x.financeNote||'no comment')}</div>`:''}
+  <table>${row('Company',S.company)}${row('Registered name',S.tradingAs)}${row('Address',S.address)}${row('Company number',S.companyNo)}${row('VAT number',S.vatNo)}${row('Self-employed',S.selfEmployed)}${row('Provides',S.services||x.supplies)}${row('Contact',[S.contactName,S.contactRole,S.contactEmail,S.phone].filter(Boolean).join(', '))}${row('Sent by',x.submittedByName)}</table>
+  <h4>Certificates and insurance</h4>
+  ${D.map((d,i)=>`<div class="card" style="margin:6px 0"><b>${esc(d.type)}</b> ${esc(d.issuer||'')} ${esc(d.ref||'')}<br>Expires ${esc(ukd(d.expiry))} <span class="pill ${certState(d)==='ok'?'done':'open'}">${st[certState(d)]}</span>
+  ${(d.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
+  <label style="display:flex;gap:6px;color:inherit;margin-top:4px"><input type="checkbox" class="rv_ck" data-i="${i}"> Checked: genuine, correct cover, in date</label></div>`).join('')||'<p class="muted">No certificates uploaded.</p>'}
+  <label>Your compliance note</label><textarea id="rv_n">${esc(x.complianceNote||'')}</textarea>
+  <label>Reason or corrections needed (if returning to the provider)</label><textarea id="rv_r"></textarea>
+  <label>Finance contact email (for approval)</label><input id="rv_f" type="email" value="${esc(localStorage.getItem('iso_fin_email')||'')}">
+  <div class="row"><button class="btn" onclick="approveProv('${id}',true)">Approve and send to finance</button><button class="btn alt" onclick="approveProv('${id}',false)">Approve without finance</button><button class="btn alt" onclick="returnProv('${id}')">Return for corrections</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function approveProv(id,fin){
+  const x=cache.providers.find(v=>v.id===id);if(!x)return;
+  const D=(x.submission&&x.submission.docs)||[],cks=[...document.querySelectorAll('.rv_ck')];
+  if(cks.some(c=>!c.checked))return alert('Tick "Checked" against every certificate first, or return it to the provider.');
+  const fe=$('rv_f').value.trim();if(fin&&!/^\S+@\S+\.\S+$/.test(fe))return alert('Enter the finance contact email.');
+  const note=$('rv_n').value.trim(),today=new Date().toISOString().slice(0,10);
+  const base={docs:D,complianceNote:note,complianceBy:me.name||'',complianceOn:today,updatedAt:ts()};
+  if(x.formId)await db.collection('iso_provider_forms').doc(x.formId).update({stage:'Approved'});
+  if(!fin){await db.collection(C.providers).doc(id).update({...base,stage:'Listed',status:'Approved',approvedOn:today,reviewDue:addDays(365)});log('provider approved',x.name);closeDlg();await load();return go('prov')}
+  const S=x.submission||{};
+  const f=await db.collection('iso_provider_finance').add({orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',providerId:id,name:x.name,status:'Sent',summary:S,docs:D.map(d=>({type:d.type,issuer:d.issuer||'',ref:d.ref||'',expiry:d.expiry||'',files:d.files||[]})),supplies:x.supplies||'',dept:x.dept||'',complianceNote:note,approvedByName:me.name||'',approvedOn:today,sentTo:fe,createdBy:me.uid,createdAt:ts()});
+  await db.collection(C.providers).doc(id).update({...base,stage:'With finance',financeId:f.id,financeEmail:fe});
+  localStorage.setItem('iso_fin_email',fe);log('provider sent to finance',x.name);closeDlg();await load();go('prov');
+  const body='Hello,\n\nA new supplier, '+x.name+', has been approved by compliance and now needs your finance checks and approval. Open it here, no login needed:\n'+finLink(f.id)+'\n\nThank you,\n'+(me.name||'');
+  window.location.href='mailto:'+encodeURIComponent(fe)+'?subject='+encodeURIComponent('Supplier for finance approval: '+x.name)+'&body='+encodeURIComponent(body);
+}
+async function returnProv(id){
+  const x=cache.providers.find(v=>v.id===id),r=$('rv_r').value.trim();if(!x)return;
+  if(!r)return alert('Say what needs correcting.');
+  await db.collection('iso_provider_forms').doc(x.formId).update({stage:'Returned',returnNote:r});
+  await db.collection(C.providers).doc(id).update({stage:'Returned',updatedAt:ts()});
+  log('provider returned',x.name);closeDlg();await load();go('prov');
+  mailProv(x.formId,x.contactEmail||'',((x.submission||{}).contactName)||'','return',x.userEmail,r);
+}
+async function reqUpdate(id){
+  const x=cache.providers.find(v=>v.id===id);if(!x||!x.formId)return;
+  const note=x.stage==='Listed'?(prompt('Optional note to the provider (for example which certificate is expiring):','')||''):'';
+  const to=x.contactEmail||((x.submission||{}).contactEmail)||prompt('Provider email address:','')||'';
+  if(!/^\S+@\S+\.\S+$/.test(to))return alert('No valid email address.');
+  if(x.stage==='Listed'){
+    await db.collection('iso_provider_forms').doc(x.formId).update({stage:'Returned',returnNote:note||'Please check your details and upload any renewed certificates or insurance.'});
+    await db.collection(C.providers).doc(id).update({stage:'Returned',updatedAt:ts()});
+    await load();renderProv();
+  }
+  mailProv(x.formId,to,((x.submission||{}).contactName)||'',x.stage==='Listed'?'update':'invite',x.userEmail,note);
+}
+
 async function saveProv(id){
   if(!$('v_n').value.trim())return alert('Enter the provider name.');
   const doc={orgId,name:$('v_n').value.trim(),kind:$('v_k').value,supplies:$('v_s').value.trim(),dept:$('v_d').value,crit:$('v_c').value,status:$('v_st').value,approvedOn:$('v_a').value,reviewDue:$('v_r').value,contact:$('v_ct').value.trim(),evaluation:$('v_e').value.trim(),certs:$('v_ce').value.trim(),requirements:$('v_i').value.trim(),updatedBy:me.uid,updatedAt:ts()};
