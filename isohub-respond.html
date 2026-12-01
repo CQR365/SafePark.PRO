@@ -75,7 +75,7 @@ function draw(){
   <div class="bar"><div style="width:${S.items.length?Math.round(100*done/S.items.length):0}%"></div></div><div class="muted" id="prog">${done} of ${S.items.length} answered</div></div>
   ${S.brief?`<div class="card"><b>What this is</b><div>${esc(S.brief.what)}</div><b>What we need from you</b><div>${esc(S.brief.need)}</div><b>Please have ready</b><ul>${(S.brief.ready||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}
   ${L?'<div class="msg ok">This question set has been submitted'+(S.answeredByName?' by '+esc(S.answeredByName):'')+'. Thank you. It can no longer be changed here.</div>':''}
-  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc(it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}
+  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc([it.std].concat(it.also||[]).length>1?'ISO '+[it.std].concat(it.also||[]).map(x=>x.replace('ISO ','')).join(' / '):it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}
    <div class="ans">${ANS.map(a=>`<label class="${it.answer===a?'on':''}"><input type="radio" name="a${i}" value="${a}" ${it.answer===a?'checked':''} ${L?'disabled':''} onchange="pick(${i},this.value)"><span>${a}</span></label>`).join('')}</div>
    <label>Note</label><textarea id="n${i}" ${L?'disabled':''} oninput="S.items[${i}].note=this.value">${esc(it.note||'')}</textarea>
    <div id="f${i}">${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>

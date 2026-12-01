@@ -610,7 +610,7 @@ function evMap(std){
     sv=(cache.surveys||[]).filter(x=>x.status==='Answered'||x.status==='Reviewed').length;
   return(CLMAP[std]||[]).map(([k,t])=>{
     const src=[],add=(n,l)=>{if(n)src.push(n+' '+l)};
-    let n=0;S.forEach(s=>s.items.forEach(it=>{if(it.std===std&&clHit(k,it.cl)&&(it.answer==='Yes'||it.answer==='Partly')&&((it.files||[]).length||filesFor('auditset',s.id+'~'+it.qid).length))n++}));add(n,'answers with evidence');
+    let n=0;S.forEach(s=>s.items.forEach(it=>{if(qStds(it).includes(std)&&clHit(k,it.cl)&&(it.answer==='Yes'||it.answer==='Partly')&&((it.files||[]).length||filesFor('auditset',s.id+'~'+it.qid).length))n++}));add(n,'answers with evidence');
     n=cache.requests.filter(r=>r.status==='Accepted'&&r.standard===std&&clHit(k,r.clause)).length;add(n,'accepted requests');
     n=done.filter(a=>(a.clauses||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'completed audits');
     if(/^4\.[12]$/.test(k))add((cache.ctx||[]).length,'context records');
@@ -763,7 +763,10 @@ async function saveAudit(id){
 const QMODE=['Remote (sent to respondent)','In person (auditor completes)'];
 const QANS=['Yes','Partly','No','Not applicable'];
 const QRES=['Conforming','Evidence missing','Improvement finding','Potential nonconformity','Not applicable'];
-const _c=(cl,t,sc,ev)=>['ISO 9001','ISO 14001','ISO 45001'].map(s=>({std:s,cl,sc:sc||'all',ev:ev!==false,t}));
+const _c=(cl,t,sc,ev)=>[{std:'ISO 9001',also:['ISO 14001','ISO 45001'],cl,sc:sc||'all',ev:ev!==false,t}];
+const _m=(stds,cl,t,sc,ev)=>({std:stds[0],also:stds.slice(1),cl,sc:sc||'all',ev:ev!==false,t});
+const qStds=it=>[it.std].concat(it.also||[]);
+const qTag=it=>qStds(it).map(x=>x.replace('ISO ','')).join(' / ');
 const QBANK=[
  ..._c('4.3','Is the scope of the management system known to you, and does your work fall inside it?','all',false),
  ..._c('5.2','Do you know where the policy is, and can you explain what it means for your work?','all',false),
@@ -771,8 +774,7 @@ const QBANK=[
  ..._c('5.3','Who covers each key role in your area when the holder is away, and is that cover written down?'),
  ..._c('5.3','Is it clear who can stop work, approve risk assessments and sign off documents in your area, and is that written down?'),
  ..._c('5.3','Do the roles named in policies and procedures match the roles people actually hold today?'),
- {std:'ISO 14001',cl:'5.3',sc:'all',ev:true,t:'Is someone named as responsible for environmental matters in your area (spills, waste, fuel), and do they know it?'},
- {std:'ISO 45001',cl:'5.3',sc:'all',ev:true,t:'Are the people responsible for health and safety in your area named, including emergency roles, and do your workers know who they are?'},
+ _m(['ISO 14001','ISO 45001'],'5.3','Are the people responsible for environmental matters (spills, waste, fuel) and for health and safety (including emergency roles) in your area named, and do they and your workers know who they are?'),
  ..._c('7.2','Are training, qualification and competence records held for everyone doing work that affects the system?'),
  ..._c('7.3','Are your people aware of the policy, their contribution and the consequence of not conforming?','all',false),
  ..._c('7.5.3','Are the controlled documents you use current, and are old versions withdrawn?'),
@@ -788,14 +790,13 @@ const QBANK=[
  {std:'ISO 9001',cl:'8.7',sc:'all',ev:true,t:'How are nonconforming products, services or outputs identified and controlled?'},
  {std:'ISO 9001',cl:'9.1.2',sc:'all',ev:true,t:'Is customer feedback collected and acted on? Provide the latest example.'},
  {std:'ISO 14001',cl:'6.1.2',sc:'all',ev:true,t:'Are the environmental aspects of your activities identified, with significant aspects known to your team?'},
- {std:'ISO 14001',cl:'6.1.3',sc:'all',ev:true,t:'Do you know which legal and other compliance obligations apply to your activities, and are they evaluated?'},
  {std:'ISO 14001',cl:'8.1',sc:'vessel',ev:true,t:'Are controls for fuel, oil, waste and discharge on board in place and records kept?'},
  {std:'ISO 14001',cl:'8.1',sc:'office',ev:true,t:'Are waste segregation, energy use and supplier controls operated as planned?'},
  {std:'ISO 14001',cl:'8.2',sc:'all',ev:true,t:'Are spill and environmental emergency arrangements in place, and when were they last tested?'},
  {std:'ISO 14001',cl:'9.1.2',sc:'all',ev:true,t:'Has compliance with legal obligations been evaluated recently, and what was the outcome?'},
  {std:'ISO 45001',cl:'5.4',sc:'all',ev:true,t:'How are workers consulted and involved in health and safety? Show recent meeting or toolbox records.'},
  {std:'ISO 45001',cl:'6.1.2',sc:'all',ev:true,t:'Are hazards identified and risk assessments current for all your activities, including non-routine work?'},
- {std:'ISO 45001',cl:'6.1.3',sc:'all',ev:true,t:'Are the legal requirements that apply to your activities identified and evaluated?'},
+ _m(['ISO 14001','ISO 45001'],'6.1.3','Do you know which legal and other requirements (environmental, and health and safety) apply to your activities, and are they evaluated?'),
  {std:'ISO 45001',cl:'8.1.2',sc:'all',ev:true,t:'Show how controls (elimination, substitution, engineering, administrative, PPE) are applied to your main risks.'},
  {std:'ISO 45001',cl:'8.1.3',sc:'all',ev:true,t:'Are changes to equipment, process or people assessed for health and safety effect before they are made?'},
  {std:'ISO 45001',cl:'8.1.4',sc:'all',ev:true,t:'Are contractors and visitors given safety information and controlled?'},
@@ -804,8 +805,8 @@ const QBANK=[
  {std:'ISO 45001',cl:'9.1.1',sc:'all',ev:true,t:'Are incidents, near misses and safety observations reported and counted for your area?'}
 ];
 function qMatches(item,stds,clauses,target,vessel){
-  if(!stds.includes(item.std))return false;
-  if(clauses.length){const hit=clauses.some(c=>{const[s,k]=c.split('|');return s===item.std&&(k===item.cl||item.cl.startsWith(k+'.')||k.startsWith(item.cl+'.'))});if(!hit)return false}
+  const mine=qStds(item).filter(x=>stds.includes(x));if(!mine.length)return false;
+  if(clauses.length){const hit=clauses.some(c=>{const[s,k]=c.split('|');return mine.includes(s)&&(k===item.cl||item.cl.startsWith(k+'.')||k.startsWith(item.cl+'.'))});if(!hit)return false}
   const isV=/vessel|dive|boat/i.test(target||'')||!!vessel;
   if(item.sc==='vessel'&&!isV)return false;
   if(item.sc==='office'&&isV)return false;
@@ -887,13 +888,13 @@ function setItems(){
   const au=cache.audits.find(x=>x.id===$('qs_au').value);
   const stds=au&&au.standards&&au.standards.length?au.standards:[...document.querySelectorAll('.qs_std:checked')].map(x=>x.value);
   const cls=au?(au.clauses||[]):[];
-  return{au,stds,items:QBANK.filter(q=>qMatches(q,stds,cls,$('qs_dept').value,$('qs_ves').value.trim()))};
+  return{au,stds,items:QBANK.filter(q=>qMatches(q,stds,cls,$('qs_dept').value,$('qs_ves').value.trim())).map(q=>{const m=qStds(q).filter(x=>stds.includes(x));return Object.assign({},q,{std:m[0],also:m.slice(1)})})};
 }
 function setPreview(){const r=setItems(),b=briefFor(r.au&&r.au.topic);$('qs_pre').textContent=r.items.length+' questions selected for '+(r.stds.join(', ')||'no standard')+'.'+(b.who==='you'?' This audit is normally done by you against records, not sent to a department; you can still send a question set if you want one.':'')}
 async function saveSet(){
   const r=setItems();if(!r.items.length||!$('qs_dept').value)return alert('Choose a department and at least one standard with matching questions.');
   const sref=ref('QS');
-  const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
+  const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,also:q.also||[],cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
   const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',brief:briefFor(r.au&&r.au.topic),items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
   const d=await db.collection('iso_auditsets').add(doc);log('question set created',sref);closeDlg();await load();go('sets');
 }
@@ -908,7 +909,7 @@ function openSet(id){
   <div class="row"><div><label>Email address</label><input id="qe_to" value="${esc(s.sentTo||'')}"></div><div><label>Their name</label><input id="qe_nm" value="${esc(s.respondent||'')}"></div></div>
   <p><button class="btn" onclick="emailSet('${id}')">Open email to send</button> <button class="btn alt" onclick="copySetLink('${id}')">Copy link</button></p></div>`:''}
   <div style="max-height:62vh;overflow:auto">${s.items.map((it,i)=>{const fid=id+'~'+it.qid;it.fid=fid;const res=qAssess(it);
-   return `<div class="card" style="margin:6px 0"><b>${esc(it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
+   return `<div class="card" style="margin:6px 0"><b>${esc(qTag(it).indexOf('/')>-1?'ISO '+qTag(it):it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
    <div class="row"><div><label>Answer</label><select id="qa_${i}" ${canAns?'':'disabled'} onchange="qLive(${i})"><option value=""></option>${QANS.map(x=>`<option ${it.answer===x?'selected':''}>${x}</option>`).join('')}</select></div>
    <div><label>Note</label><input id="qn_${i}" value="${esc(it.note||'')}" ${canAns?'':'disabled'}></div></div>
    <span id="qf_${i}">${fileLinks('auditset',fid)}</span>${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} (from respondent)</a>`).join('')}
@@ -957,7 +958,7 @@ async function saveSetAns(id,submit){
 async function confirmSet(id){
   const s=window._set;let n=0;const batch=db.batch();
   s.items.forEach(it=>{it.final=it.final||qAssess(it);it.result=qAssess(it)});
-  const mk=(it,type)=>({orgId,ref:ref(type==='OFI'?'OFI':'NCR'),type,standard:it.std,clause:it.cl,dept:s.dept,vessel:s.vessel||'',description:it.text+(it.note?' — '+it.note:''),evidenceText:'Question set '+s.ref+': answer "'+it.answer+'"'+(it.final==='Evidence missing'?', no evidence attached':''),requirement:'',auditId:s.auditId||'',setId:id,status:'Open',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()});
+  const mk=(it,type)=>({orgId,ref:ref(type==='OFI'?'OFI':'NCR'),type,standard:it.std,clause:it.cl,dept:s.dept,vessel:s.vessel||'',description:(qStds(it).length>1?'[Applies to ISO '+qTag(it)+'] ':'')+it.text+(it.note?' — '+it.note:''),evidenceText:'Question set '+s.ref+': answer "'+it.answer+'"'+(it.final==='Evidence missing'?', no evidence attached':''),requirement:'',auditId:s.auditId||'',setId:id,status:'Open',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()});
   s.items.forEach(it=>{
     if(it.final==='Potential nonconformity'){batch.set(db.collection(C.findings).doc(),mk(it,'Minor NC'));n++}
     else if(it.final==='Improvement finding'||it.final==='Evidence missing'){batch.set(db.collection(C.findings).doc(),mk(it,'OFI'));n++}
@@ -1579,9 +1580,9 @@ function printAudit(id,kind){
   const cnt=t=>F.filter(f=>f.type===t).length;
   const meta=[['Audit type',a.stage],['Date',ukd(a.date)],['Department',a.dept||'Whole system'],['Standards',(a.standards||[]).join(', ')],['Lead auditor',a.lead||''],['Team and observers',a.team||'']].map(r=>`<tr><th style="width:170px">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
   const SS=cache.sets.filter(x=>x.auditId===id);
-  const chkHtml=SS.length?SS.map(x=>`<h3>${esc(x.ref)} · ${esc(x.dept)}</h3><table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:80px">Evidence</th></tr>${x.items.map(it=>`<tr><td>${esc((it.std||'').replace('ISO ',''))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${it.ev?'Expected':''}</td></tr>`).join('')}</table>`).join(''):'<p class="m">No question set has been created for this audit yet.</p>';
+  const chkHtml=SS.length?SS.map(x=>`<h3>${esc(x.ref)} · ${esc(x.dept)}</h3><table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:80px">Evidence</th></tr>${x.items.map(it=>`<tr><td>${esc(qTag(it))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${it.ev?'Expected':''}</td></tr>`).join('')}</table>`).join(''):'<p class="m">No question set has been created for this audit yet.</p>';
   const VR=[];SS.forEach(x=>x.items.forEach(it=>{const nf=filesFor('auditset',x.id+'~'+it.qid).length+(it.files||[]).length,nv=filesFor('auditver',x.id+'~'+it.qid).length;if(it.phys||(it.ver||'').trim()||nv)VR.push([x,it,nf,nv])}));
-  const verHtml=VR.length?`<table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:90px">Department answer</th><th>What I saw, who I spoke to, what I checked</th><th style="width:70px">Files</th></tr>${VR.map(([x,it,nf,nv])=>`<tr><td>${esc((it.std||'').replace('ISO ',''))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${esc(it.answer||'')}</td><td>${esc(it.ver||'')||'<span class="m">Physical check flagged, not yet recorded</span>'}${it.verOn?'<br><span class="m">'+esc(it.verBy||'')+', '+esc(it.verOn)+'</span>':''}</td><td>${nf} from department, ${nv} mine</td></tr>`).join('')}</table>`:'<p class="m">No physical checks recorded.</p>';
+  const verHtml=VR.length?`<table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:90px">Department answer</th><th>What I saw, who I spoke to, what I checked</th><th style="width:70px">Files</th></tr>${VR.map(([x,it,nf,nv])=>`<tr><td>${esc(qTag(it))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${esc(it.answer||'')}</td><td>${esc(it.ver||'')||'<span class="m">Physical check flagged, not yet recorded</span>'}${it.verOn?'<br><span class="m">'+esc(it.verBy||'')+', '+esc(it.verOn)+'</span>':''}</td><td>${nf} from department, ${nv} mine</td></tr>`).join('')}</table>`:'<p class="m">No physical checks recorded.</p>';
   const body=kind==='plan'?`
     <h2>1. Objectives, criteria and scope</h2><p>${esc(a.objectives||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
     <h2>2. Clauses to be covered</h2>${clHtml}
