@@ -4,17 +4,23 @@
 // These rules read Firestore, so the first time you publish, Firebase asks you to grant Storage
 // access to Firestore. Say yes.
 
-function isoSAny() {
-  return request.auth != null
-    && firestore.exists(/databases/(default)/documents/iso_members/$(request.auth.uid));
+function isoSMe() {
+  return firestore.get(/databases/(default)/documents/iso_members/$(request.auth.uid)).data;
 }
 function isoSIn(org) {
-  return isoSAny()
-    && org in firestore.get(/databases/(default)/documents/iso_members/$(request.auth.uid)).data.orgIds;
+  return request.auth != null && org in isoSMe().orgIds;
 }
 function isoSStaff(org) {
-  return isoSIn(org)
-    && firestore.get(/databases/(default)/documents/iso_members/$(request.auth.uid)).data.role in ['owner', 'auditor', 'admin'];
+  return request.auth != null && org in isoSMe().orgIds && isoSMe().role in ['owner', 'auditor', 'admin'];
+}
+// Respondent checks read the one document once
+function isoSetOpen(setId, org) {
+  let d = firestore.get(/databases/(default)/documents/iso_auditsets/$(setId)).data;
+  return d.orgId == org && d.status == 'Sent';
+}
+function isoReqOpen(reqId, org) {
+  let d = firestore.get(/databases/(default)/documents/iso_requests/$(reqId)).data;
+  return d.orgId == org && d.status in ['Open', 'Returned'];
 }
 // Photos and documents up to 25 MB; videos up to 200 MB
 function isoOkFile() {
@@ -30,12 +36,8 @@ match /iso/{orgId}/evidence/{folder}/{file} {
   allow write: if isoSStaff(orgId) && isoOkFile();
 
   // Respondents with no login: question set answers (folder = setId~questionId)
-  allow create: if folder.matches('.+~.+') && isoOkFile()
-    && firestore.get(/databases/(default)/documents/iso_auditsets/$(folder.split('~')[0])).data.orgId == orgId
-    && firestore.get(/databases/(default)/documents/iso_auditsets/$(folder.split('~')[0])).data.status == 'Sent';
+  allow create: if folder.matches('.+~.+') && isoOkFile() && isoSetOpen(folder.split('~')[0], orgId);
 
   // Respondents with no login: evidence requests (folder = req_requestId)
-  allow create: if folder.matches('req_.+') && isoOkFile()
-    && firestore.get(/databases/(default)/documents/iso_requests/$(folder.replace('req_', ''))).data.orgId == orgId
-    && firestore.get(/databases/(default)/documents/iso_requests/$(folder.replace('req_', ''))).data.status in ['Open', 'Returned'];
+  allow create: if folder.matches('req_.+') && isoOkFile() && isoReqOpen(folder.replace('req_', ''), orgId);
 }

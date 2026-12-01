@@ -3,24 +3,24 @@
 // Do NOT replace your whole rules file: the Firebase project is shared with other SafeSystems modules.
 // Every helper starts with "iso" so it cannot clash with an existing function.
 
-function isoAny() {
-  return request.auth != null
-    && exists(/databases/$(database)/documents/iso_members/$(request.auth.uid));
-}
+// One read of the caller's iso_members record per request (a missing record makes the rule fail, which denies).
 function isoMe() {
   return get(/databases/$(database)/documents/iso_members/$(request.auth.uid)).data;
 }
+function isoAny() {
+  return request.auth != null && isoMe().orgIds is list;
+}
 function isoIn(org) {
-  return isoAny() && org in isoMe().orgIds;
+  return request.auth != null && org in isoMe().orgIds;
 }
 function isoStaff(org) {
-  return isoIn(org) && isoMe().role in ['owner', 'auditor', 'admin'];
+  return request.auth != null && org in isoMe().orgIds && isoMe().role in ['owner', 'auditor', 'admin'];
 }
 function isoOwner() {
-  return isoAny() && isoMe().role == 'owner';
+  return request.auth != null && isoMe().role == 'owner';
 }
 function isoDirector() {
-  return isoAny() && isoMe().role in ['director', 'owner'];
+  return request.auth != null && isoMe().role in ['director', 'owner'];
 }
 
 // 1 and 2: who people are, and the organisation
