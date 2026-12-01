@@ -1141,7 +1141,7 @@ function renderMeet(){
   const M=(cache.meets||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button> <button class="btn alt" onclick="planMeet()">Plan next management review</button> <button class="btn alt" onclick="planHS()">Plan next H&S committee</button></p>':''}${mStrip()}
   <div class="card"><table><tr><th>Date</th><th>Meeting</th><th>Standards</th><th>My part</th><th>Status</th><th>Files</th><th>Checks</th><th></th></tr>
-  ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
+  ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button>${isStaff()?` <button class="btn sm" onclick="upMinutes('${m.id}')">Upload minutes</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
 }
 function openMeet(id){
   const m=id?cache.meets.find(x=>x.id===id):{type:MTYPES[0],status:'Held',standards:[...STANDARDS],inputs:[],myRole:'Chaired'};if(!m)return;
@@ -1155,6 +1155,9 @@ function openMeet(id){
   <div class="row"><div><label>Chair</label><input id="m_chair" value="${esc(m.chair||'')}" ${dis}></div><div><label>Attendees</label><input id="m_att" value="${esc(m.attendees||'')}" ${dis}></div></div>
   <label style="font-weight:400"><input type="checkbox" id="m_top" ${m.topMgmt?'checked':''} ${dis} style="width:auto" onchange="mChk()"> Top management present (the Managing Director or a director)</label>
   <label id="m_aglab">Covered at the meeting</label><div id="m_ag" style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px"></div>
+  ${can?`<details style="margin:8px 0"><summary><b>Fill from Claude's review of the minutes</b></summary>
+   <p class="muted">Paste the summary block Claude gives you after reviewing the minutes. It fills the chair, attendees, top management, what was covered, decisions and actions. Nothing is saved until you press Save.</p>
+   <textarea id="m_paste" placeholder="Paste here"></textarea> <button type="button" class="btn alt sm" onclick="mPaste()">Fill the meeting from this</button></details>`:''}
   <label>Decisions and outputs</label><textarea id="m_dec" ${dis} oninput="mChk()">${esc(m.decisions||'')}</textarea>
   <label>Actions arising (who, what, by when; raise them in Actions as well)</label><textarea id="m_act" ${dis}>${esc(m.actionsText||'')}</textarea>
   <p><label>Agenda, minutes and evidence</label><span id="fl">${id?fileLinks('meeting',id):'<span class="muted">Save first, then upload</span>'}</span></p>
@@ -1169,6 +1172,25 @@ function mDraw(ticked){
   $('m_ag').innerHTML=ag.map(t=>`<label style="display:block;font-weight:400"><input type="checkbox" class="m_in" value="${esc(t)}" ${ticked.includes(t)?'checked':''} ${dis} style="width:auto" onchange="mChk()"> ${esc(t)}</label>`).join('')||'<span class="muted">No agenda checks for this meeting type.</span>';
   $('m_aglab').textContent=c.type==='Management review'?'Management review inputs and outputs covered (clause 9.3 of each standard selected)':c.type==='H&S committee'?'Suggested agenda items covered':'Covered at the meeting';
   mChk();
+}
+function mPaste(){
+  let j;try{j=JSON.parse(($('m_paste').value||'').trim().replace(/^```(json)?|```$/g,''))}catch(e){return alert('That is not a summary block I can read. Paste the whole block exactly as given.')}
+  const keep=[];
+  const put=(id,v,label)=>{if(v==null||v==='')return;const el=$(id);if(el.value.trim()&&el.value.trim()!==String(v).trim()&&!confirm(label+' already has text. Replace it with the pasted version?'))return;el.value=v};
+  put('m_chair',j.chair,'Chair');put('m_att',j.attendees,'Attendees');put('m_dec',j.decisions,'Decisions and outputs');put('m_act',j.actions,'Actions arising');
+  if(typeof j.topMgmt==='boolean')$('m_top').checked=j.topMgmt;
+  if(Array.isArray(j.covered)){const want=j.covered.map(x=>String(x).toLowerCase().trim());let n=0;
+    document.querySelectorAll('.m_in').forEach(x=>{if(want.includes(x.value.toLowerCase().trim())){x.checked=true;n++}});
+    if(n<want.length)keep.push((want.length-n)+' covered item(s) did not match an agenda line and were not ticked')}
+  mChk();alert('Filled. Check each box, then press Save.'+(keep.length?'\n\n'+keep.join('\n'):''));
+}
+function upMinutes(id){
+  const m=cache.meets.find(x=>x.id===id);if(!m)return;
+  openDlg(`<h3>Upload minutes · ${esc(m.type)} · ${esc(ukd(m.date))}</h3>
+  <p class="muted">Minutes, agenda, attendance sheet or photos. They are filed against this meeting and counted in its checks.</p>
+  <p><span id="fl">${fileLinks('meeting',id)}</span></p>
+  <input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt">
+  <div class="row"><button class="btn" onclick="upload('meeting','${id}')">Upload selected</button><button class="btn alt" onclick="closeDlg();load().then(()=>go('meet'))">Done</button></div>`);
 }
 function mRedraw(){mDraw(mCur().inputs)}
 function mChk(){const c=mCur(),m=window._meet,n=m&&m.id?filesFor('meeting',m.id).length:null,w=mWarn(c,n);$('m_warn').innerHTML=c.status==='Held'?(w.length?'<div class="msg"><b>Gaps an auditor would find:</b><br>'+w.map(esc).join('<br>')+'</div>':'<div class="msg">No gaps found against the checks.</div>'):''}
