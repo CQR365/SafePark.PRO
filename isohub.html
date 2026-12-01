@@ -456,9 +456,9 @@ function evalPill(e){return `<span class="pill ${e==='Compliant'||e==='Not appli
 function legalRegisterHtml(){
   const L=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(b.title));
   const today=new Date().toISOString().slice(0,10);
-  return legStrip()+`<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
-  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}${hzFlag(l.title)}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
-  <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
+  return legStrip()+`<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Why it applies</th><th>Where it applies</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
+  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}${hzFlag(l.title)}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${l.whyApplies?esc(l.whyApplies.length>90?l.whyApplies.slice(0,90).replace(/\s+\S*$/,'')+'…':l.whyApplies):'<span class="pill open">not recorded</span>'}</td><td>${esc((l.whereApplies||[]).join(', '))||'<span class="pill open">not recorded</span>'}${(l.standards||[]).length?'<div class="muted">'+esc(l.standards.map(x=>String(x).replace('ISO ','')).join(', '))+'</div>':''}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
+  <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="9" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
 }
 function libFiltered(lib){
   const q=lf.q.toLowerCase();
@@ -508,6 +508,9 @@ function openLegal(id){
   <div><label>Owner</label><input id="l_own" value="${esc(l.owner||'')}" ${can?'':'disabled'}></div>
   <div><label>Evaluated on</label><input id="l_on" type="date" value="${esc(l.evaluatedOn||'')}" ${can?'':'disabled'}></div>
   <div><label>Next review</label><input id="l_nx" type="date" value="${esc(l.nextReview||'')}" ${can?'':'disabled'}></div></div>
+  <label>Why this law applies to the business</label><textarea id="l_why" placeholder="e.g. We operate workboats and employ or engage divers, so..." ${can?'':'disabled'}>${esc(l.whyApplies||'')}</textarea>
+  <p><label>Where it applies in the business</label>${((cache.depts||[]).map(d=>d.name).filter(Boolean).length?(cache.depts||[]).map(d=>d.name).filter(Boolean):['Head Office','Dive','Vessels']).map(n=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="l_whr" value="${esc(n)}" ${(l.whereApplies||[]).includes(n)?'checked':''} ${can?'':'disabled'} style="width:auto"> ${esc(n)}</label>`).join('')}</p>
+  <p><label>Standards it supports</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="l_std" value="${x.replace('ISO ','')}" ${(l.standards||[]).includes(x)||(l.standards||[]).includes(x.replace('ISO ',''))?'checked':''} ${can?'':'disabled'} style="width:auto"> ${x}</label>`).join('')}</p>
   <label>How you comply (arrangements and evidence)</label><textarea id="l_evt" ${can?'':'disabled'}>${esc(l.evidenceText||'')}</textarea>
   <label>Notes or shortfall</label><textarea id="l_nt" ${can?'':'disabled'}>${esc(l.notes||'')}</textarea>
   <p><label>Evidence files</label><span id="fl">${fileLinks('legal',id)}</span></p>
@@ -515,7 +518,7 @@ function openLegal(id){
   <div class="row">${can?`<button class="btn" onclick="saveLegal('${id}')">Save</button><button class="btn alt" onclick="removeLaw('${id}')">Remove from register</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
 }
 async function saveLegal(id){
-  await db.collection(C.legal).doc(id).update({evaluation:$('l_ev').value,owner:$('l_own').value.trim(),evaluatedOn:$('l_on').value,nextReview:$('l_nx').value,evidenceText:$('l_evt').value.trim(),notes:$('l_nt').value.trim(),updatedBy:me.uid,updatedAt:ts()});
+  await db.collection(C.legal).doc(id).update({evaluation:$('l_ev').value,owner:$('l_own').value.trim(),evaluatedOn:$('l_on').value,nextReview:$('l_nx').value,evidenceText:$('l_evt').value.trim(),whyApplies:$('l_why').value.trim(),whereApplies:[...document.querySelectorAll('.l_whr:checked')].map(c=>c.value),standards:[...document.querySelectorAll('.l_std:checked')].map(c=>c.value),notes:$('l_nt').value.trim(),updatedBy:me.uid,updatedAt:ts()});
   log('law evaluated',id);closeDlg();await load();go('legal');
 }
 async function removeLaw(id){
@@ -1301,7 +1304,11 @@ function jamieOff(){return cache.objectives.find(o=>o.standard==='ISO 45001'&&(o
 async function alignJamie(){
   const o=jamieOff();if(!o||!isApprover()||!confirm("Trim the ISO 45001 objective to the exact wording in Jamie's email and re-record his agreement?"))return;
   await db.collection(C.objectives).doc(o.id).update({title:o.title.slice(0,-JAMIE_TAIL.length),updatedBy:me.uid,updatedAt:ts()});
+  const SCD={sites:'Silverhills, Rosneath (head office and the Silvers Marine boatyard); vessels and dive operations at client sites in the UK and overseas, including offshore',headcount:'Employed staff, and self-employed divers and skippers'};
+  for(const std of STANDARDS)await db.collection(C.scope).doc(sid(std)).set({...SCD,updatedBy:me.uid,updatedOn:ts()},{merge:true});
   await load();
+  {const t2=aText('scope'),r2=await db.collection(C.apps).add({orgId,subject:'scope',hash:aHash(t2),snapshot:t2,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
+   await db.collection(C.apps).doc(r2.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026 (scope statement). Sites and people added afterwards from his email and recorded by '+(me.name||me.email)+'. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()})}
   const t=aText('objectives');
   const r=await db.collection(C.apps).add({orgId,subject:'objectives',hash:aHash(t),snapshot:t,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
   await db.collection(C.apps).doc(r.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026: "This looks a good foundation and I fully agree." Wording matches his email. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()});
