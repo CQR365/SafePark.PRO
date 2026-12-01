@@ -1295,9 +1295,21 @@ async function saveReadings(){
   for(const id in by)await db.collection(C.objectives).doc(id).update({kpis:by[id],updatedBy:me.uid,updatedAt:ts()});
   log('KPI readings entered',n+' on '+d);closeDlg();await load();certTab='obj';go('cert');
 }
+/* One-off: align the 45001 objective to the wording Jamie saw in his email, then re-record his agreement */
+const JAMIE_TAIL=': dive operations are the highest-risk work';
+function jamieOff(){return cache.objectives.find(o=>o.standard==='ISO 45001'&&(o.title||'').endsWith(JAMIE_TAIL))}
+async function alignJamie(){
+  const o=jamieOff();if(!o||!isApprover()||!confirm("Trim the ISO 45001 objective to the exact wording in Jamie's email and re-record his agreement?"))return;
+  await db.collection(C.objectives).doc(o.id).update({title:o.title.slice(0,-JAMIE_TAIL.length),updatedBy:me.uid,updatedAt:ts()});
+  await load();
+  const t=aText('objectives');
+  const r=await db.collection(C.apps).add({orgId,subject:'objectives',hash:aHash(t),snapshot:t,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
+  await db.collection(C.apps).doc(r.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026: "This looks a good foundation and I fully agree." Wording matches his email. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()});
+  log('approval approved','objectives');await load();certTab='obj';go('cert');alert('Done. The objective now matches the email and the agreement is re-recorded.');
+}
 function objHtml(){
   const O=cache.objectives.slice().sort((a,b)=>(a.standard||'').localeCompare(b.standard||''));
-  return apprStrip('objectives')+`${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button> <button class="btn alt" onclick="loadDraftObj()">Load the 3 draft objectives</button> <button class="btn alt" onclick="openReadings()">Enter readings</button> <button class="btn alt" onclick="openHours()">Hours and incidents</button></p>':''}
+  return apprStrip('objectives')+`${jamieOff()&&isApprover()?'<div class="card"><b>Wording differs from Jamie\'s email</b><p>The ISO 45001 objective has an extra sentence he did not see.</p><button class="btn" onclick="alignJamie()">Match the email and re-record his agreement</button></div>':''}${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button> <button class="btn alt" onclick="loadDraftObj()">Load the 3 draft objectives</button> <button class="btn alt" onclick="openReadings()">Enter readings</button> <button class="btn alt" onclick="openHours()">Hours and incidents</button></p>':''}
   <div class="card"><table><tr><th>Standard</th><th>Objective</th><th>Owner</th><th>Due</th><th style="min-width:240px">KPIs (latest vs target)</th><th>Status</th><th></th></tr>
   ${O.map(o=>`<tr><td>${esc(o.standard)}</td><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(ukd(o.due))}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);const u=k.unit?(k.unit==='%'?'%':' '+k.unit):'';return `<div style="margin-bottom:8px">${esc(k.name)}<br><b>${st.l?esc(st.l.value)+esc(u):'-'}</b> / ${esc(k.target)}${esc(u)} <span class="pill ${st.cls}">${st.txt}</span></div>`}).join('')||'<span class="muted">None</span>'}</td><td style="white-space:nowrap">${esc(o.status)}</td><td><button class="btn sm alt" onclick="openObj('${o.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No objectives yet. Objectives must be measurable, monitored and planned (clause 6.2).</td></tr>'}</table></div>`;
 }
