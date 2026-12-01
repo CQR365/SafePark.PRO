@@ -870,9 +870,28 @@ function chkStrip(){
 const qSets=()=>mine(cache.sets||[]);
 function renderSets(){
   const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}${chkStrip()}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button> <button class="btn alt" onclick="rebuildSets()">Rebuild unanswered sets with combined questions</button></p>':''}${qStrip(S)}${chkStrip()}
   <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>%</th><th>Due</th><th>Status</th><th></th></tr>
   ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`+svHtml();
+}
+/* rebuild question sets that have no answers or files yet, using the combined questions; sets already answered are left alone */
+async function rebuildSets(){
+  if(!isStaff())return;
+  const todo=cache.sets.filter(x=>!x.items.some(it=>it.answer||(it.files||[]).length||filesFor('auditset',x.id+'~'+it.qid).length||it.phys||(it.ver||'').trim()));
+  const kept=cache.sets.length-todo.length;
+  if(!todo.length)return alert('Nothing to rebuild: every question set already has answers or files.');
+  if(!confirm('Rebuild '+todo.length+' unanswered question set'+(todo.length>1?'s':'')+' with the combined questions? Each keeps its reference, department, due date and status; only the question list changes.'+(kept?' '+kept+' set'+(kept>1?'s have':' has')+' answers or files and will be left alone.':'')))return;
+  let n=0;
+  for(const x of todo){
+    const au=cache.audits.find(a=>a.id===x.auditId);
+    const stds=au&&(au.standards||[]).length?au.standards:[...new Set(x.items.flatMap(qStds))];
+    const cls=au?(au.clauses||[]):[];
+    const q=QBANK.filter(b=>qMatches(b,stds,cls,x.dept,x.vessel||'')).map(b=>{const m=qStds(b).filter(y=>stds.includes(y));return Object.assign({},b,{std:m[0],also:m.slice(1)})});
+    if(!q.length)continue;
+    const items=q.map((b,i)=>({fid:'',qid:'q'+(i+1),std:b.std,also:b.also||[],cl:b.cl,text:b.t,ev:b.ev,answer:'',note:'',result:'',final:''}));
+    await db.collection('iso_auditsets').doc(x.id).update({items});n++;
+  }
+  log('question sets rebuilt',n+' sets');await load();go('sets');
 }
 function newSet(){
   openDlg(`<h3>New audit question set</h3>
