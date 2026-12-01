@@ -247,12 +247,18 @@ function newReq(){
   <div><label>Clause</label><input id="n_cl" list="cl"><datalist id="cl">${clOpts('ISO 9001')}</datalist></div></div>
   <label>Question or evidence wanted</label><textarea id="n_txt"></textarea>
   <div class="row"><div><label>Due date</label><input id="n_due" type="date"></div></div>
+  <div class="row"><div><label>Send to (email address, optional)</label><input id="n_to" type="email" placeholder="name@company.com"></div><div><label>Their name (optional)</label><input id="n_nm"></div></div>
+  <p class="muted">If you enter an email address, your email program opens with the request and the link ready to send. Leave it blank to send it later from the request.</p>
   <p><button class="btn" onclick="saveReq()">Send request</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
 }
 async function saveReq(){
   const txt=$('n_txt').value.trim();if(!txt||!$('n_dept').value)return alert('Choose a department and enter the request.');
   const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const to=$('n_to').value.trim(),nm=$('n_nm').value.trim();
+  if(to&&!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address, or leave it blank.');
+  if(to){doc.sentTo=to;doc.respondent=nm}
   const r=await db.collection(C.requests).add(doc);log('request created',doc.ref);closeDlg();await load();go('req');
+  if(to){openReq(r.id);await emailReq(r.id)}
 }
 function filesFor(type,id){return cache.evidence.filter(e=>e.parentType===type&&e.parentId===id)}
 function fileLinks(type,id){const f=filesFor(type,id);return f.length?f.map(e=>`<a class="file" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.name)}</a>`).join(''):'<span class="muted">No files yet</span>'}
