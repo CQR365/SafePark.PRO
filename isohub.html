@@ -613,18 +613,19 @@ function evHtml(){
   return `<div class="card"><h3 style="margin-top:0">${std}</h3>${qBar('of clauses have some evidence ('+m.filter(x=>x.src.length).length+' of '+m.length+')',evPct(std))}
   <table><tr><th>Clause</th><th>Title</th><th>Evidence held</th><th>Open findings</th></tr>${m.map(x=>`<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td><td>${x.src.length?esc(x.src.join(', ')):'<span class="pill bad">gap</span>'}</td><td>${x.f?'<span class="pill open">'+x.f+'</span>':''}</td></tr>`).join('')}</table></div>`}).join('');
 }
+function apprChanged(subject){const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];return !!last&&last.hash!==aHash(aText(subject))}
 async function scopeDetailsJamie(){
-  if(!isApprover()||!confirm("Add the sites and people to the scope for all three standards, and re-record Jamie's agreement?"))return;
-  const SCD={sites:'Silverhills, Rosneath (head office and the Silvers Marine boatyard); vessels and dive operations at client sites in the UK and overseas, including offshore',headcount:'Employed staff, and self-employed divers and skippers'};
-  for(const std of STANDARDS)await db.collection(C.scope).doc(sid(std)).set({...SCD,updatedBy:me.uid,updatedOn:ts()},{merge:true});
+  if(!isApprover()||!confirm("Fill any blank sites and people, and re-record Jamie's agreement to the scope as it now stands?"))return;
+  const SCD={sites:'Silverhills, Rosneath (head office); vessels and dive operations at client sites in the UK and overseas, including offshore',headcount:'Employed staff, and self-employed divers and skippers'};
+  for(const std of STANDARDS){const cur=cache.scope.find(d=>d.id===sid(std))||{},upd={};if(!cur.sites)upd.sites=SCD.sites;if(!cur.headcount)upd.headcount=SCD.headcount;if(Object.keys(upd).length)await db.collection(C.scope).doc(sid(std)).set({...upd,updatedBy:me.uid,updatedOn:ts()},{merge:true})}
   await load();
   const t2=aText('scope'),r2=await db.collection(C.apps).add({orgId,subject:'scope',hash:aHash(t2),snapshot:t2,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
-  await db.collection(C.apps).doc(r2.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026 (scope statement). Sites and people added afterwards from his email and recorded by '+(me.name||me.email)+'. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()});
+  await db.collection(C.apps).doc(r2.id).update({status:'Approved',comment:'Scope statement agreed by Jamie McGarry by email on 1 December 2026: "This looks a good foundation and I fully agree." Sites and people were entered afterwards by '+(me.name||me.email)+' and were not in his email. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()});
   log('approval approved','scope');await load();certTab='scope';go('cert');alert('Done. Sites and people are in and the scope agreement is re-recorded.');
 }
 function scopeHtml(){
   const can=isStaff();
-  return apprStrip('scope')+(isApprover()&&STANDARDS.some(x=>!(cache.scope.find(d=>d.id===sid(x))||{}).sites)?'<div class="card"><b>Sites and people not recorded</b><p>Add the sites and people from Jamie\'s email and re-record his agreement.</p><button class="btn" onclick="scopeDetailsJamie()">Add sites and people, and re-record</button></div>':'')+STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
+  return apprStrip('scope')+(isApprover()&&(STANDARDS.some(x=>!(cache.scope.find(d=>d.id===sid(x))||{}).sites)||apprChanged('scope'))?'<div class="card"><b>Scope changed since Jamie\'s agreement</b><p>Fills any blank sites or people (never overwrites what you have written) and re-records his agreement to the scope as it now stands.</p><button class="btn" onclick="scopeDetailsJamie()">Fill blanks and re-record</button></div>':'')+STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
   return `<div class="card"><h3 style="margin-top:0">${std} scope</h3>
   <label>Scope statement (types of products and services covered)</label><textarea id="${k}_st" ${dis}>${esc(d.statement||'')}</textarea>
   <div class="row"><div><label>Sites</label><input id="${k}_si" value="${esc(d.sites||'')}" ${dis}></div><div><label>People in scope</label><input id="${k}_hc" value="${esc(d.headcount||'')}" ${dis}></div><div><label>Shifts</label><input id="${k}_sh" value="${esc(d.shifts||'')}" ${dis}></div></div>
@@ -1313,8 +1314,8 @@ function jamieOff(){return cache.objectives.find(o=>o.standard==='ISO 45001'&&(o
 async function alignJamie(){
   const o=jamieOff();if(!o||!isApprover()||!confirm("Trim the ISO 45001 objective to the exact wording in Jamie's email and re-record his agreement?"))return;
   await db.collection(C.objectives).doc(o.id).update({title:o.title.slice(0,-JAMIE_TAIL.length),updatedBy:me.uid,updatedAt:ts()});
-  const SCD={sites:'Silverhills, Rosneath (head office and the Silvers Marine boatyard); vessels and dive operations at client sites in the UK and overseas, including offshore',headcount:'Employed staff, and self-employed divers and skippers'};
-  for(const std of STANDARDS)await db.collection(C.scope).doc(sid(std)).set({...SCD,updatedBy:me.uid,updatedOn:ts()},{merge:true});
+  const SCD={sites:'Silverhills, Rosneath (head office); vessels and dive operations at client sites in the UK and overseas, including offshore',headcount:'Employed staff, and self-employed divers and skippers'};
+  for(const std of STANDARDS){const cur=cache.scope.find(d=>d.id===sid(std))||{},upd={};if(!cur.sites)upd.sites=SCD.sites;if(!cur.headcount)upd.headcount=SCD.headcount;if(Object.keys(upd).length)await db.collection(C.scope).doc(sid(std)).set({...upd,updatedBy:me.uid,updatedOn:ts()},{merge:true})}
   await load();
   {const t2=aText('scope'),r2=await db.collection(C.apps).add({orgId,subject:'scope',hash:aHash(t2),snapshot:t2,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
    await db.collection(C.apps).doc(r2.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026 (scope statement). Sites and people added afterwards from his email and recorded by '+(me.name||me.email)+'. Email held on file.',decidedBy:me.uid,decidedName:'Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')',decidedOn:ts()})}
