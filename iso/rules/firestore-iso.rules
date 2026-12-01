@@ -94,6 +94,16 @@ match /iso_provider_finance/{id} {
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['status', 'decidedByName', 'decidedOn', 'comment', 'finance']));
 }
+match /iso_provider_reviews/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.status == 'Sent'
+        && request.resource.data.status == 'Answered'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['scores', 'incidents', 'incidentText', 'again', 'comments', 'files', 'respondentName', 'answeredAt', 'status']));
+}
 match /iso_context/{id} {
   allow read: if isoIn(resource.data.orgId);
   allow create: if isoStaff(request.resource.data.orgId);

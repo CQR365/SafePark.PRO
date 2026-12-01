@@ -26,6 +26,10 @@ function isoPfOpen(formId, org) {
   let d = firestore.get(/databases/(default)/documents/iso_provider_forms/$(formId)).data;
   return d.orgId == org && d.stage in ['Open', 'Returned'];
 }
+function isoPrOpen(revId, org) {
+  let d = firestore.get(/databases/(default)/documents/iso_provider_reviews/$(revId)).data;
+  return d.orgId == org && d.status == 'Sent';
+}
 // Photos and documents up to 25 MB; videos up to 200 MB
 function isoOkFile() {
   return (request.resource.size < 25 * 1024 * 1024
@@ -53,4 +57,8 @@ match /iso/{orgId}/evidence/{folder}/{file} {
   // Respondents with no login: provider certificates (folder = pf_formId), only while the form is open
   allow create: if folder.matches('pf_.+') && isoOkFile() && isoPfOpen(folder.replace('pf_', ''), orgId);
   allow get: if folder.matches('pf_.+') && isoPfOpen(folder.replace('pf_', ''), orgId);
+
+  // Respondents with no login: provider review attachments (folder = pr_reviewId), only while the review is waiting
+  allow create: if folder.matches('pr_.+') && isoOkFile() && isoPrOpen(folder.replace('pr_', ''), orgId);
+  allow get: if folder.matches('pr_.+') && isoPrOpen(folder.replace('pr_', ''), orgId);
 }

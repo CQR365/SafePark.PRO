@@ -61,6 +61,7 @@ function boot(){
   if(qp.get('r'))return bootReq(qp.get('r'));
   if(qp.get('p'))return bootProv(qp.get('p'));
   if(qp.get('f'))return bootFin(qp.get('f'));
+  if(qp.get('v'))return bootRev(qp.get('v'));
   if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
   db.collection('iso_auditsets').doc(SID).get().then(d=>{
     if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
@@ -277,6 +278,52 @@ async function saveFin(st){
   $('fn_sv').textContent='Saving…';
   try{await db.collection('iso_provider_finance').doc(FNID).update(upd);FN.status=st;FN.decidedByName=nm;drawFin();window.scrollTo(0,0)}
   catch(e){$('fn_sv').textContent='Could not save. Check your connection and try again.'}
+}
+
+/* ----- provider performance review (?v=ID) ----- */
+const RVQ=[['delivery','Delivery: on time and as agreed'],['quality','Quality of the work or product'],['safety','Safety and compliance on site or aboard'],['comms','Communication and responsiveness'],['value','Value for money']];
+let RV=null,RVID=null;
+function bootRev(id){
+  RVID=id;db.collection('iso_provider_reviews').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This review could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    RV=d.data();RV.scores=RV.scores||{};RV.files=RV.files||[];drawRev();
+  }).catch(()=>msg('Could not open the review. Check your connection and try again.'));
+}
+function drawRev(){
+  $('ttl').textContent=(RV.orgName||'')+' · supplier review';const L=RV.status!=='Sent';
+  $('main').innerHTML=`<div class="card"><b>${esc(RV.name)}</b>${RV.supplies?'<div>'+esc(RV.supplies)+'</div>':''}<div class="muted">${esc(RV.orgName||'')} would like your view of how this provider has performed. Score each from 1 (poor) to 5 (excellent).${RV.due?' Please reply by '+esc(ukd(RV.due))+'.':''}</div>${RV.message?'<div class="msg" style="margin-top:8px">'+esc(RV.message)+'</div>':''}</div>
+  ${L?'<div class="msg ok">Your review has been sent. Thank you.</div>':''}
+  <div class="card">${RVQ.map(q=>`<label>${esc(q[1])}</label><select id="rv_${q[0]}" ${L?'disabled':''} onchange="RV.scores['${q[0]}']=+this.value"><option value=""></option>${[1,2,3,4,5].map(n=>`<option ${RV.scores[q[0]]===n?'selected':''}>${n}</option>`).join('')}</select>`).join('')}
+  <label>Were there any problems, incidents, near misses or complaints?</label><select id="rv_inc" ${L?'disabled':''}><option value=""></option>${['No','Yes'].map(v=>`<option ${RV.incidents===v?'selected':''}>${v}</option>`).join('')}</select>
+  <label>If yes, what happened?</label><textarea id="rv_it" ${L?'disabled':''}>${esc(RV.incidentText||'')}</textarea>
+  <label>Would you use them again?</label><select id="rv_ag" ${L?'disabled':''}><option value=""></option>${['Yes','With conditions','No'].map(v=>`<option ${RV.again===v?'selected':''}>${v}</option>`).join('')}</select>
+  <label>Comments</label><textarea id="rv_cm" ${L?'disabled':''}>${esc(RV.comments||'')}</textarea>
+  <div id="rv_fl">${RV.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>
+  ${L?'':`<label class="btn alt pkb" style="margin-top:6px">Attach a photo or document (optional)<input type="file" multiple accept="image/*,${DOCS}" onchange="upRev(this)"></label><div class="muted" id="rv_us"></div>
+  <label>Your name</label><input type="text" id="rv_nm" value="${esc(RV.reviewer||'')}">
+  <button class="btn" onclick="sendRev()">Send review</button><div id="rv_sv" class="muted"></div>`}</div>`;
+}
+async function upRev(input){
+  $('rv_us').textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${RV.orgId}/evidence/pr_${RVID}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const url=await putFile(path,f,$('rv_us'));RV.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}catch(e){alert('Upload failed for '+f.name+'.')}
+  }
+  input.value='';$('rv_us').textContent='';$('rv_fl').innerHTML=RV.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('');
+}
+async function sendRev(){
+  const nm=$('rv_nm').value.trim();
+  if(!nm)return alert('Please enter your name.');
+  if(RVQ.some(q=>!RV.scores[q[0]]))return alert('Please score every line from 1 to 5.');
+  if(!$('rv_inc').value)return alert('Please say whether there were any problems.');
+  if($('rv_inc').value==='Yes'&&!$('rv_it').value.trim())return alert('Please say what happened.');
+  if(!$('rv_ag').value)return alert('Please say whether you would use them again.');
+  if(!confirm('Send your review? You will not be able to change it afterwards.'))return;
+  $('rv_sv').textContent='Sending…';
+  try{await db.collection('iso_provider_reviews').doc(RVID).update({scores:RV.scores,incidents:$('rv_inc').value,incidentText:$('rv_it').value.trim(),again:$('rv_ag').value,comments:$('rv_cm').value.trim(),files:RV.files,respondentName:nm,answeredAt:new Date().toISOString(),status:'Answered'});
+    RV.status='Answered';drawRev();window.scrollTo(0,0)}
+  catch(e){$('rv_sv').textContent='Could not send. Check your connection and try again. Your answers are still on this page.'}
 }
 boot();
 </script>
