@@ -998,10 +998,40 @@ const CXKIND=['Issue','Interested party'];
 const CXCAT=['Political','Economic','Social','Technological','Legal','Environmental','Market and customers','Organisational and people'];
 const CXPARTY=['Customers','Employees','Self-employed contractors and divers','Directors and owners','Regulators','Insurers','Suppliers and subcontractors','Certification body','Local community','Lenders'];
 function cxOverdue(x){const d=x.reviewedOn||'';const l=new Date();l.setFullYear(l.getFullYear()-1);return !d||d<l.toISOString().slice(0,10)}
+/* One-off: load the context and parties Jamie McGarry agreed by email on 1 Dec 2026 and record his agreement (additive; skips anything already present) */
+const JAMIE_ITEMS=[
+ ['Issue','Marine, diving and civils work for clients in the UK and overseas, including vessels working offshore','Market and customers',''],
+ ['Issue','Work done mostly by self-employed divers and skippers','Organisational and people',''],
+ ['Issue','Legislation across the UK, the EU and each country we work in','Legal',''],
+ ['Issue','Weather and sea conditions, and the risk of fuel, oil and waste spills at sea and ashore','Environmental',''],
+ ['Issue','Client, insurer and supplier prequalification requirements','Market and customers',''],
+ ['Interested party','Customers','','Safe, competent work delivered as the contract says, with the right certification.'],
+ ['Interested party','Certification body','','A management system that works in practice (Intertek).'],
+ ['Interested party','Regulators','','Compliance with the law (HSE, MCA, SEPA and the port and harbour authorities).'],
+ ['Interested party','Employees','','A safe place to work, clear roles and training.'],
+ ['Interested party','Self-employed contractors and divers','','A safe place to work, clear roles and training.'],
+ ['Interested party','Insurers','','Managed risk and a good record (insurers and brokers).'],
+ ['Interested party','Suppliers and subcontractors','','Clear requirements and fair dealing.'],
+ ['Interested party','Directors and owners','','A sound, compliant business (shareholders and directors).']];
+async function loadJamie(){
+  if(!isApprover()||!confirm("Load the context and interested parties from Jamie McGarry's email of 1 December 2026, and record his agreement to context, scope and objectives?"))return;
+  const have=new Set((cache.ctx||[]).map(x=>x.kind+'|'+x.title.toLowerCase()));const today=new Date().toISOString().slice(0,10);
+  for(const [kind,title,cat,needs] of JAMIE_ITEMS){if(have.has(kind+'|'+title.toLowerCase()))continue;
+    await db.collection(C.ctx).add({orgId,kind,status:'Active',reviewedOn:today,title,category:cat,link:kind==='Issue'?'Agreed by Jamie McGarry by email, 1 December 2026':'',needs,obligation:'',standards:[...STANDARDS],createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()})}
+  await load();
+  const who='Jamie McGarry (agreed by email, 1 December 2026; recorded by '+(me.name||me.email)+')';
+  for(const subject of ['context','scope','objectives']){
+    const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0],t=aText(subject);
+    if(last&&last.hash===aHash(t)&&last.status==='Approved')continue;
+    const r=await db.collection(C.apps).add({orgId,subject,hash:aHash(t),snapshot:t,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
+    await db.collection(C.apps).doc(r.id).update({status:'Approved',comment:'Agreed by Jamie McGarry by email on 1 December 2026: "This looks a good foundation and I fully agree." Email held on file.',decidedBy:me.uid,decidedName:who,decidedOn:ts()});
+    log('approval approved',subject)}
+  await load();certTab='ctx';go('cert');alert('Done. Context, scope and objectives are recorded as agreed by Jamie.');
+}
 function ctxHtml(){
   const X=(cache.ctx||[]).slice().sort((a,b)=>(a.kind+a.title).localeCompare(b.kind+b.title)),p=(x,y)=>y?Math.round(100*x/y):0;
   const act=X.filter(x=>x.status!=='Closed'),rev=act.filter(x=>!cxOverdue(x)).length,link=act.filter(x=>x.kind==='Issue'?(x.link||'').trim():(x.needs||'').trim()).length;
-  return apprStrip('context')+`${isStaff()?'<p><button class="btn" onclick="openCtx()">+ Add issue or interested party</button></p>':''}
+  return apprStrip('context')+`${isApprover()&&!(cache.approvals||[]).some(a=>a.subject==='context'&&a.status==='Approved')?'<div class="card"><b>Jamie\'s email of 1 December 2026</b><p>Load the context and interested parties he agreed, and record his agreement to context, scope and objectives.</p><button class="btn" onclick="loadJamie()">Load and record Jamie\'s agreement</button></div>':''}${isStaff()?'<p><button class="btn" onclick="openCtx()">+ Add issue or interested party</button></p>':''}
   <div class="card"><b>Where we are</b> <span class="muted">(${act.length} active items)</span>${qBar('reviewed in the last 12 months',p(rev,act.length))}${qBar('with the needed detail recorded (link to risks and objectives, or needs and expectations)',p(link,act.length))}</div>
   <div class="card"><table><tr><th>Type</th><th>Item</th><th>Category or group</th><th>Standards</th><th>Last reviewed</th><th>Status</th><th></th></tr>
   ${X.map(x=>`<tr><td>${esc(x.kind)}</td><td>${esc(x.title)}</td><td>${esc(x.category||'')}</td><td>${esc((x.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td ${x.status!=='Closed'&&cxOverdue(x)?'style="color:var(--bad)"':''}>${esc(x.reviewedOn?ukd(x.reviewedOn):'never')}</td><td>${esc(x.status)}</td><td><button class="btn sm alt" onclick="openCtx('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing recorded yet.</td></tr>'}</table></div>`;
