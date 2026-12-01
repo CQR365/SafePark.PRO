@@ -679,7 +679,7 @@ function openAudit(id){
   <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
   <div class="row"><div><label>Department audited (departmental audits)</label><select id="au_dept" ${dis}><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${a.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
-  <label>Clauses covered by this audit</label> <button type="button" class="btn alt sm" onclick="tickSuggested('ac','au_dept')" ${dis}>Tick the clauses that suit this department</button><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
+  <label>Clauses covered by this audit</label> <button type="button" class="btn alt sm" onclick="tickSuggested('ac','au_dept','au_obj')" ${dis}>Tick the clauses that suit this department</button><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
   <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
   <div id="au_s1">${liveChecks()}<label>Stage 1 readiness (documentation and preparedness for Stage 2)</label>
    <div style="max-height:260px;overflow:auto"><table id="rdy"><tr><th>Clause</th><th>Check</th><th>Status</th><th>Note</th></tr>${items}</table></div></div>
@@ -1258,11 +1258,17 @@ function suggestClList(dept){
     if(rule.some(x=>has(c[0],x)))out.push(std+'|'+c[0])}));
   return out;
 }
-function tickSuggested(pfx,deptId){
+function suggestFocus(dept){
+  const head=/head|office/i.test(dept||'');
+  return head?'To check that Head Office runs the management system as described: context, leadership, planning, support, internal audit and management review across ISO 9001, 14001 and 45001. Criteria: the three standards, GSS policies and procedures, and legal requirements. Scope: Head Office.'
+  :'To check that '+dept+' carries out its work as the management system describes: competence and awareness, documented information, operational control, monitoring and measurement, and incident and corrective action, across ISO 9001, 14001 and 45001. Criteria: the three standards, GSS policies, procedures and risk assessments, and legal requirements. Design and development is not applicable. Scope: '+dept+'.';
+}
+function tickSuggested(pfx,deptId,textId){
   const d=$(deptId).value;if(!d)return alert('Choose a department first.');
   const want=new Set(suggestClList(d));let n=0;
   document.querySelectorAll('.'+pfx+'_c').forEach(x=>{if(want.has(x.value)&&!x.checked){x.checked=true;n++}});
-  alert(n?'Ticked '+n+' more clauses that suit '+d+'. Nothing was unticked, so adjust any you want.':'Everything that suits '+d+' was already ticked.');
+  let f=false;const t=textId&&$(textId);if(t&&!t.value.trim()){t.value=suggestFocus(d);f=true}
+  alert((n?'Ticked '+n+' more clauses that suit '+d+'. Nothing was unticked.':'Everything that suits '+d+' was already ticked.')+(f?' The objectives and criteria box was empty, so it has been filled in; edit it if you want.':''));
 }
 function pickedCl(pfx){return [...document.querySelectorAll('.'+pfx+'_c:checked')].filter(x=>x.closest('.'+pfx+'_grp').style.display!=='none').map(x=>x.value)}
 
@@ -1412,7 +1418,7 @@ function openProg(id){
   <div class="row"><div><label>Year</label><select id="p_y">${[1,2,3].map(y=>`<option value="${y}" ${it.year===y?'selected':''}>${esc(yearLabel(y))}</option>`).join('')}</select></div><div><label>Planned month</label><input id="p_m" type="month" value="${esc(it.planned||'')}"></div></div>
   <div class="row"><div><label>Type</label><select id="p_t">${PTYPE.map(x=>`<option ${it.type===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Department</label><select id="p_d"><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${it.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <p><label>Standards</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="p_s" value="${x}" ${(it.standards||[]).includes(x)?'checked':''} style="width:auto" onchange="showCl('pc',[...document.querySelectorAll('.p_s:checked')].map(x=>x.value))"> ${x}</label>`).join('')}</p>
-  <label>Clauses to cover (leave empty to decide when the audit is raised)</label> <button type="button" class="btn alt sm" onclick="tickSuggested('pc','p_d')">Tick the clauses that suit this department</button><div id="pc_box" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('pc',it.clauses||[],'')}</div>
+  <label>Clauses to cover (leave empty to decide when the audit is raised)</label> <button type="button" class="btn alt sm" onclick="tickSuggested('pc','p_d','p_f')">Tick the clauses that suit this department</button><div id="pc_box" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('pc',it.clauses||[],'')}</div>
   <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div><div><label>Process or topic (process audits)</label><input id="p_p" value="${esc(it.topic||'')}"></div></div>
   <label>Criteria and focus (processes, risk, results of previous audits)</label><textarea id="p_f">${esc(it.focus||'')}</textarea>
   <div class="row"><button class="btn" onclick="saveProg('${id||''}')">Save</button>${id?`<button class="btn alt" onclick="delProg('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
@@ -1433,7 +1439,7 @@ async function autoProg(){
   [1,2,3].forEach(y=>cache.depts.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach((d,i)=>{
     if(all.some(x=>x.dept===d.name&&x.year===y))return;
     const m=FIXM(d.name)?calM(y,FIXM(d.name)):new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
-    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),clauses:suggestClList(d.name),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),clauses:suggestClList(d.name),auditor:'',focus:suggestFocus(d.name),auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   const S9='ISO 9001',S14='ISO 14001',S45='ISO 45001';
   const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',10],['Competence and training','Competence, training and records across all departments (clause 7.2)',12],
    ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',11,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
