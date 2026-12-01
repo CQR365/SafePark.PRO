@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISOhub.PRO - Certification Pathway (v0.1 core)</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--ink:#14202b;--mute:#5b6b79;--line:#d5dde4;--bg:#f4f6f8;--card:#fff;--accent:#0b4f6c;--ok:#1b7a43;--warn:#b26a00;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+header .who{font-size:13px;opacity:.9}
+nav{display:flex;gap:6px;padding:12px 14px;background:linear-gradient(#fff,#eef2f6);border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:1px solid #c4d1db;background:linear-gradient(#fff,#e6edf3);padding:7px 10px;border-radius:9px;cursor:pointer;font-size:13px;white-space:nowrap;font-weight:600;color:var(--ink);box-shadow:0 1px 0 #fff inset,0 3px 0 #b7c7d3,0 5px 7px rgba(20,32,43,.12);transition:transform .08s,box-shadow .08s}
+nav button:hover{background:linear-gradient(#fff,#f1f6fa);color:var(--accent)}
+nav button:active,nav button.on{transform:translateY(3px);box-shadow:0 1px 0 #b7c7d3,0 1px 2px rgba(20,32,43,.15)}
+nav button.on{background:linear-gradient(#14688c,#0b4f6c);border-color:#083d54;color:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35) inset,0 1px 0 #b7c7d3}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:150px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:70px}
+textarea:disabled,input:disabled{background:#eef1f4;color:var(--ink);border-style:dashed}
+button.btn{white-space:nowrap;background:linear-gradient(#14688c,#0b4f6c);color:#fff;border:1px solid #083d54;padding:8px 16px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 3px 0 #06303f,0 5px 7px rgba(20,32,43,.18);transition:transform .08s,box-shadow .08s}
+button.btn:hover{background:linear-gradient(#1a7aa3,#0e5d7f)}
+button.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #06303f,0 1px 2px rgba(20,32,43,.2)}
+button.btn:focus-visible{outline:3px solid #7fb6cf;outline-offset:2px}
+button.btn.alt{background:linear-gradient(#fff,#e6edf3);color:var(--accent);border:1px solid #9fb6c6;box-shadow:0 1px 0 #fff inset,0 3px 0 #b7c7d3,0 5px 7px rgba(20,32,43,.12)}
+button.btn.alt:hover{background:linear-gradient(#fff,#f1f6fa)}
+button.btn.alt:active{box-shadow:0 1px 0 #b7c7d3,0 1px 2px rgba(20,32,43,.15)}
+button.btn.sm{padding:4px 11px;font-size:13px;border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 2px 0 #06303f,0 3px 5px rgba(20,32,43,.15)}
+button.btn.alt.sm{box-shadow:0 1px 0 #fff inset,0 2px 0 #b7c7d3,0 3px 5px rgba(20,32,43,.1)}
+button.btn.sm:active{transform:translateY(2px)}
+.bar{background:linear-gradient(#cfd8df,#e4eaef);height:14px;border-radius:8px;box-shadow:0 2px 4px rgba(20,32,43,.28) inset,0 1px 0 #fff;overflow:hidden}
+.bar>div{height:100%;border-radius:8px;min-width:0;box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -2px 0 rgba(0,0,0,.12) inset;transition:width .4s}
+.bar>div.r{background:linear-gradient(#e86a62,#b3261e)}
+.bar>div.a{background:linear-gradient(#f3b84f,#c98200)}
+.bar>div.g{background:linear-gradient(#4fb577,#1b7a43)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+th{position:sticky;top:0;z-index:1;background:linear-gradient(#f7fafc,#e8eef3);border-bottom:2px solid #c4d1db}
+tr:not(:first-child):hover>td{background:#eef5fa}
+dialog th{top:52px}
+input.tf{max-width:300px;margin-bottom:8px;border-radius:9px;box-shadow:0 2px 3px rgba(20,32,43,.12) inset}
+@media print{input.tf{display:none!important}}
+@media (max-width:900px){
+ main{padding:12px}
+ nav{padding:10px}
+ nav button{padding:9px 12px;min-height:42px}
+ .card{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .card>table{min-width:620px}
+ button.btn{min-height:42px}
+ button.btn.sm{min-height:36px}
+ input,select,textarea{font-size:16px}
+ input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{min-height:42px}
+ dialog{width:96%;max-height:92vh}
+ #dlgBody{padding:0 14px 12px}
+ #dlgBody>h3:first-child{margin:0 -14px 12px;padding:12px 14px}
+ #dlgBody .dact{margin:12px -14px -12px;padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap}
+ .row>*{min-width:100%}
+ header{padding:10px 12px}
+}
+@media (max-width:520px){
+ nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 14px}
+ nav button{flex:0 0 auto}
+ .kpis{grid-template-columns:repeat(2,1fr)}
+ .kpi{padding:10px}.kpi b{font-size:22px}
+ input.tf{max-width:100%}
+}
+.pill{white-space:nowrap;display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid #c4d1db;color:var(--ink);background:linear-gradient(#fff,#e9eef2);box-shadow:0 1px 0 #fff inset,0 2px 0 rgba(20,32,43,.14),0 3px 4px rgba(20,32,43,.12)}
+.pill.open{border-color:#d9a13a;color:#7a4a00;background:linear-gradient(#fff4d9,#ffe2a6)}
+.pill.done{border-color:#4f9a6c;color:#0f5a2e;background:linear-gradient(#e6f6ec,#c4e8d1)}
+.pill.bad{border-color:#cc6a63;color:#8c1a13;background:linear-gradient(#fdeceb,#f7c6c2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin-bottom:14px}
+.kpi{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(160deg,#fcfeff 0%,#e8eff5 100%);border:1px solid #c6d4df;border-radius:14px;padding:14px;box-shadow:0 1px 0 #fff inset,0 -4px 0 rgba(11,79,108,.10) inset,0 7px 14px rgba(20,32,43,.15),0 2px 3px rgba(20,32,43,.12);transition:transform .12s,box-shadow .12s}
+.kpi::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.30;mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25 0 0 0 0 .35 0 0 0 0 .45 0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+.kpi::after{content:'';position:absolute;left:0;right:0;top:0;height:42%;z-index:-1;pointer-events:none;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0))}
+.kpi b{font-size:26px;display:block}
+.kpi.link{cursor:pointer}.kpi.link:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 1px 0 #fff inset,0 -4px 0 rgba(11,79,108,.14) inset,0 12px 20px rgba(20,32,43,.20),0 3px 5px rgba(20,32,43,.14)}
+.kpi.link:active{transform:translateY(1px);box-shadow:0 1px 0 #fff inset,0 3px 6px rgba(20,32,43,.20)}
+.kpi.link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.muted{color:var(--mute);font-size:13px}
+a{color:var(--accent)}
+.card>label+select{max-width:300px}
+h3.sec{margin:18px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+main>h3{margin:22px 0 8px}
+td:last-child>button.btn{margin:0}
+.hide{display:none}
+.msg{padding:10px 12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
+.file{display:inline-block;margin:2px 6px 2px 0;font-size:13px}
+dialog{border:1px solid #b9c8d4;border-radius:14px;max-width:780px;width:92%;max-height:88vh;padding:0;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.35);background:#fff}
+#dlgBody{padding:0 20px 14px}
+#dlgBody>h3:first-child{position:sticky;top:0;z-index:2;margin:0 -20px 14px;padding:13px 20px;background:linear-gradient(#14688c,#0b4f6c);color:#fff;font-size:16px;border-bottom:1px solid #083d54}
+#dlgBody>h3:first-child a{color:#fff}
+#dlgBody .dact{position:sticky;bottom:0;z-index:2;margin:14px -20px -14px;padding:12px 20px;background:linear-gradient(#f7fafc,#e8eef3);border-top:1px solid var(--line);box-shadow:0 -4px 8px rgba(20,32,43,.08)}
+#rdy select{min-width:120px}#rdy input{min-width:150px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+@media print{header,nav,dialog,.msg,button{display:none!important}body{background:#fff;color:#000}main{max-width:none;padding:0}*{box-shadow:none!important;text-shadow:none!important}.card,.kpi{background:#fff!important;border:1px solid #000!important;border-radius:0!important;page-break-inside:avoid}.kpi::before,.kpi::after{display:none}.pill{background:none!important;color:#000!important;border:1px solid #000!important}.bar{background:#fff;border:1px solid #000;border-radius:0;height:10px}.bar>div{background:repeating-linear-gradient(45deg,#000 0 3px,#555 3px 6px)!important;border-radius:0}.muted{color:#333}th{background:#eee!important}tr{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ISOhub.PRO <span class="muted" style="color:#cfe3ec">certification pathway</span></h1>
+  <span class="who" id="who"></span>
+  <select id="orgSel" class="hide" style="width:auto"></select>
+  <button class="btn alt sm" id="outBtn" onclick="signOut()" style="display:none">Sign out</button>
+</header>
+
+<section id="loginView" style="max-width:380px;margin:60px auto;padding:0 16px">
+  <div class="card">
+    <h2 style="margin-top:0">Sign in</h2>
+    <label>Email</label><input id="em" type="email" autocomplete="username">
+    <label style="margin-top:8px">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <p><button class="btn" onclick="signIn()">Sign in</button></p>
+    <div id="loginMsg" class="muted"></div>
+  </div>
+</section>
+
+<section id="appView" class="hide">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</section>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+
+<script>
+/* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
+   All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
+   Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept'|'director'(top management: approves objectives and scope, read-only otherwise), departments:[], name }  */
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context',vessels:'iso_vessels',surveys:'iso_surveys',hours:'iso_hours'};
+const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
+const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
+const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
+const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
+const MAX_MB=25,MAX_VID=200,limFor=f=>/^video\//.test(f.type||'')?MAX_VID:MAX_MB;
+let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[],vessels:[],surveys:[],hours:[]};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>{if(!d)return'';const x=d.toDate?d.toDate():new Date(d);return isNaN(x)?'':x.toLocaleDateString('en-GB')};
+const ukd=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(v||'')};
+const ref=p=>{const d=new Date();return p+'-'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,5).toUpperCase()};
+const isStaff=()=>me&&(me.role==='auditor'||me.role==='admin'||me.role==='owner');
+const myDepts=()=>(me&&me.departments)||[];
+const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+
+function boot(){
+  if(!window.firebaseInitialized||!window.firebaseDb){setTimeout(boot,150);return}
+  db=window.firebaseDb;auth=window.firebaseAuth||firebase.auth();storage=firebase.storage();
+  auth.onAuthStateChanged(onUser);
+}
+async function signIn(){
+  $('loginMsg').textContent='';
+  try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)}
+  catch(e){$('loginMsg').textContent=/wrong-password|user-not-found|invalid-credential|invalid-email/.test(e.code||'')?'Sign-in failed: check your email address and password.':/too-many-requests/.test(e.code||'')?'Too many attempts. Wait a few minutes and try again.':'Sign-in failed. '+friendly(e)}
+}
+function signOut(){auth.signOut()}
+
+async function onUser(u){
+  if(!u){me=null;$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('outBtn').style.display='none';$('who').textContent='';return}
+  let snap;
+  try{snap=await db.collection(C.members).doc(u.uid).get()}catch(e){return showFatal('Could not read your ISO membership. '+friendly(e))}
+  if(!snap.exists||!(snap.data().orgIds||[]).length)return showFatal('You are signed in as '+esc(u.email)+' but have no ISO access yet. Ask your administrator to add you.');
+  me=Object.assign({uid:u.uid,email:u.email},snap.data());
+  $('who').textContent=(me.name||u.email)+' · '+me.role;$('outBtn').style.display='';
+  $('loginView').classList.add('hide');$('appView').classList.remove('hide');
+  for(const id of me.orgIds){try{const o=await db.collection(C.orgs).doc(id).get();orgs[id]=o.exists?o.data():{name:id}}catch(_){orgs[id]={name:id}}}
+  const sel=$('orgSel');sel.innerHTML=me.orgIds.map(id=>`<option value="${esc(id)}">${esc(orgs[id].name||id)}</option>`).join('');
+  sel.classList.toggle('hide',me.orgIds.length<2);sel.onchange=()=>{orgId=sel.value;HZ=null;load()};
+  orgId=me.orgIds[0];load();
+}
+function showFatal(t){$('loginView').classList.remove('hide');$('appView').classList.add('hide');$('loginMsg').innerHTML='<div class="msg">'+t+'</div>'}
+
+async function load(){
+  const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
+  try{
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy,hr]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys),q(C.hours)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy,hours:hr};
+  }catch(e){return $('main').innerHTML='<div class="msg">Could not load data. '+esc(friendly(e))+'</div>'}
+  buildNav();render();
+}
+function mine(list){return isStaff()?list:list.filter(x=>myDepts().includes(x.dept))}
+function buildNav(){
+  const tabs=[['dash','Dashboard'],['req','Requests'],['sets','Audit questions'],['meet','Meetings'],['find','Findings'],['act','Actions'],['legal','Legal'],['cert','Certification'],['prov','Providers'],['hz','Horizon'],['cb','CB view']];if(isStaff())tabs.push(['setup','Setup']);
+  $('nav').innerHTML=tabs.map(t=>`<button class="${view===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+}
+function go(v){view=v;buildNav();render()}
+function render(){({dash,req:renderReq,sets:renderSets,meet:renderMeet,find:renderFind,act:renderAct,legal:renderLegal,cert:renderCert,prov:renderProv,hz:renderHorizon,cb:renderCb,setup:renderSetup})[view]();addFilters()}
+function addFilters(){document.querySelectorAll('#main .card>table').forEach(t=>{const c=t.parentElement;if(c.querySelector('input.tf')||!t.querySelector('th')||t.rows.length<7||(view==='legal'&&legalTab==='register'))return;c.insertBefore(Object.assign(document.createElement('input'),{className:'tf',placeholder:'Search this list...',type:'search',oninput:function(){tf(this)}}),t)})}
+function tf(i){const q=i.value.toLowerCase().trim(),t=i.parentElement.querySelector('table');[...t.rows].slice(1).forEach(r=>{r.style.display=!q||r.textContent.toLowerCase().includes(q)?'':'none'})}
+
+/* ---------- Dashboard ---------- */
+function dash(){
+  const R=mine(cache.requests),F=cache.findings,A=mine(cache.actions);
+  const today=new Date().toISOString().slice(0,10);
+  const open=R.filter(r=>r.status==='Open'||r.status==='Returned');
+  const overdue=open.filter(r=>r.due&&r.due<today);
+  const toReview=R.filter(r=>r.status==='Answered');
+  const openF=F.filter(f=>f.status!=='Closed');
+  const openA=A.filter(a=>a.status!=='Closed');
+  const late=openA.filter(a=>a.due&&a.due<today);
+  $('main').innerHTML=`<h3 class="sec">Needs your attention</h3><div class="kpis">
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${open.length}</b>requests waiting for an answer</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${toReview.length}</b>answers to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('find')"><b>${openF.length}</b>open findings</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b>${openA.length}</b>open actions</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b style="color:var(--bad)">${late.length}</b>actions overdue</div>
+  </div><h3 class="sec">Where we stand</h3><div class="kpis">
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="certTab='evmap';go('cert')"><b>${Math.round(STANDARDS.reduce((t,x)=>t+evPct(x),0)/STANDARDS.length)}%</b>of clauses have evidence</div>
+    ${isStaff()?`<div class="kpi link" tabindex="0" role="button" onclick="go('setup')"><b>${Math.round(100*setupList().filter(x=>x.done).length/setupList().length)}%</b>of the setup is done</div>`:''}
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${chkData().filter(x=>x.state==='Checked').length} / ${cache.depts.length}</b>departments checked in the last 30 days</div>
+    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${svStats().avg?svStats().avg+' / 5':'-'}</b>client satisfaction (${svStats().got} questionnaires returned)</div>
+  </div>
+    <div class="card"><b>${esc(orgs[orgId]?.name||orgId)}</b><div class="muted">Request → answer with evidence → review → finding → corrective action → closure. Use the tabs above.</div></div>`;
+}
+
+/* ---------- Requests ---------- */
+function renderReq(){
+  const R=mine(cache.requests).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newReq()">+ New request</button></p>':''}
+  <div class="card"><table><tr><th>Ref</th><th>Department</th><th>Clause</th><th>Request</th><th>Due</th><th>Status</th><th></th></tr>
+  ${R.map(r=>`<tr><td>${esc(r.ref)}</td><td>${esc(r.dept)}${r.vessel?'<div class="muted">'+esc(r.vessel)+'</div>':''}</td><td>${esc(r.standard||'')} ${esc(r.clause||'')}</td><td>${esc(r.text)}</td><td>${esc(ukd(r.due))}</td>
+  <td><span class="pill ${r.status==='Accepted'?'done':r.status==='Returned'?'bad':'open'}">${esc(r.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openReq('${r.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No requests yet.</td></tr>'}</table></div>`;
+}
+function deptOptions(){const d=cache.depts.map(x=>x.name).sort();return d.length?d.map(n=>`<option>${esc(n)}</option>`).join(''):'<option value="">(add departments first)</option>'}
+function newReq(){
+  openDlg(`<h3>New request</h3>
+  <div class="row"><div><label>Department</label><select id="n_dept">${deptOptions()}</select></div>
+  <div><label>Vessel (if the evidence is about one)</label><select id="n_ves">${vesselOptions()}</select></div>
+  <div><label>Standard</label><select id="n_std" onchange="setCl('n_std','cl')">${STANDARDS.map(s=>`<option>${s}</option>`).join('')}</select></div>
+  <div><label>Clause</label><input id="n_cl" list="cl"><datalist id="cl">${clOpts('ISO 9001')}</datalist></div></div>
+  <label>Question or evidence wanted</label><textarea id="n_txt"></textarea>
+  <div class="row"><div><label>Due date</label><input id="n_due" type="date"></div></div>
+  <p><button class="btn" onclick="saveReq()">Send request</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveReq(){
+  const txt=$('n_txt').value.trim();if(!txt||!$('n_dept').value)return alert('Choose a department and enter the request.');
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const r=await db.collection(C.requests).add(doc);log('request created',doc.ref);closeDlg();await load();go('req');
+}
+function filesFor(type,id){return cache.evidence.filter(e=>e.parentType===type&&e.parentId===id)}
+function fileLinks(type,id){const f=filesFor(type,id);return f.length?f.map(e=>`<a class="file" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.name)}</a>`).join(''):'<span class="muted">No files yet</span>'}
+function openReq(id){
+  const r=cache.requests.find(x=>x.id===id);if(!r)return;
+  const canAnswer=(r.status==='Open'||r.status==='Returned')&&(isStaff()||myDepts().includes(r.dept));
+  const canReview=isStaff()&&r.status==='Answered';
+  openDlg(`<h3>${esc(r.ref)} · ${esc(r.dept)}${r.vessel?' · '+esc(r.vessel):''}</h3>
+  <p><b>${esc(r.standard||'')} ${esc(r.clause||'')}</b> — ${esc(r.text)}</p>
+  <p class="muted">Due ${esc(r.due?ukd(r.due):'not set')} · raised by ${esc(r.createdByName||'')} · ${esc(r.status)}</p>
+  ${r.reviewNote?`<p class="msg">Reviewer note: ${esc(r.reviewNote)}</p>`:''}
+  <label>Answer</label><textarea id="a_txt" ${canAnswer?'':'disabled'}>${esc(r.response||'')}</textarea>
+  ${isStaff()&&(r.status==='Open'||r.status==='Returned')?`<div class="card"><b>Send to the department</b><div class="muted">${r.sentTo?'Last sent to '+esc(r.sentTo)+' on '+esc(fmt(r.sentOn)):'Not sent yet.'} They need no login: they open the link, answer, attach evidence and press Submit, and it comes back here.</div>
+  <div class="row"><div><label>Email address</label><input id="re_to" value="${esc(r.sentTo||'')}"></div><div><label>Their name</label><input id="re_nm" value="${esc(r.respondent||'')}"></div></div>
+  <p><button class="btn" onclick="emailReq('${id}')">Open email to send</button> <button class="btn alt" onclick="navigator.clipboard?navigator.clipboard.writeText(reqLink('${id}')).then(()=>alert('Link copied.')):prompt('Copy this link',reqLink('${id}'))">Copy link</button></p></div>`:''}
+  <p><label>Evidence (photos, videos, PDFs, documents; max ${MAX_MB} MB each, videos ${MAX_VID} MB)</label><span id="fl">${fileLinks('request',id)}${(r.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</span></p>
+  ${canAnswer?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('request','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${canAnswer?`<button class="btn" onclick="submitAnswer('${id}')">Submit answer</button>`:''}
+  ${canReview?`<button class="btn" onclick="review('${id}','Accepted')">Accept</button><button class="btn alt" onclick="review('${id}','Returned')">Return for more</button><button class="btn alt" onclick="raiseFromReq('${id}')">Raise finding</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+const reqLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?r='+id;
+async function emailReq(id){
+  const r=cache.requests.find(x=>x.id===id),to=$('re_to').value.trim(),nm=$('re_nm').value.trim();if(!r)return;if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'We need the following for '+r.dept+(r.vessel?' ('+r.vessel+')':'')+(r.due?' by '+ukd(r.due):'')+':\n\n'+r.text+'\n\nOpen it here, no login needed:\n'+reqLink(id)+'\n\nType your answer, attach any evidence (photos or documents) and press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  await db.collection(C.requests).doc(id).update({sentTo:to,respondent:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Evidence request '+r.ref+' for '+r.dept)+'&body='+encodeURIComponent(body);
+}
+async function submitAnswer(id){
+  await db.collection(C.requests).doc(id).update({response:$('a_txt').value.trim(),status:'Answered',answeredBy:me.uid,answeredAt:ts()});
+  log('request answered',id);closeDlg();await load();go('req');
+}
+async function review(id,st){
+  let note='';if(st==='Returned'){note=prompt('What is still needed?')||'';if(!note)return}
+  await db.collection(C.requests).doc(id).update({status:st,reviewNote:note,reviewedBy:me.uid,reviewedAt:ts()});
+  log('request '+st.toLowerCase(),id);closeDlg();await load();go('req');
+}
+
+/* ---------- Evidence upload (Firebase Storage) ---------- */
+async function upload(type,parentId){
+  const input=$('a_file');if(!input||!input.files.length)return alert('Choose a file first.');
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const safe=f.name.replace(/[^\w.\-]+/g,'_');
+    const path=`iso/${orgId}/evidence/${parentId}/${Date.now()}_${safe}`;
+    try{
+      const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
+      const rec={orgId,parentType:type,parentId,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
+      const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
+    }catch(e){alert('Upload failed for '+f.name+'. '+friendly(e))}
+  }
+  input.value='';$('fl').innerHTML=fileLinks(type,parentId);log('evidence uploaded',parentId);
+}
+
+/* ---------- Findings ---------- */
+function renderFind(){
+  const F=cache.findings.slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newFinding()">+ Raise finding</button></p>':''}
+  <div class="card"><table><tr><th>Ref</th><th>Type</th><th>Clause</th><th>Description</th><th>Status</th><th></th></tr>
+  ${F.map(f=>`<tr><td>${esc(f.ref)}</td><td>${esc(f.type)}</td><td>${esc(f.standard||'')} ${esc(f.clause||'')}</td><td>${esc(f.description)}${f.vessel?'<div class="muted">'+esc(f.vessel)+'</div>':''}</td>
+  <td><span class="pill ${f.status==='Closed'?'done':'open'}">${esc(f.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openFinding('${f.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">No findings.</td></tr>'}</table></div>`;
+}
+function raiseFromReq(id){const r=cache.requests.find(x=>x.id===id);closeDlg();newFinding(r)}
+function newFinding(r){
+  openDlg(`<h3>Raise finding</h3>
+  <div class="row"><div><label>Type</label><select id="f_type"><option>Major NC</option><option selected>Minor NC</option><option>OFI</option></select></div>
+  <div><label>Standard</label><select id="f_std" onchange="setCl('f_std','cl2')">${STANDARDS.map(s=>`<option ${r&&r.standard===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  <div><label>Clause (required)</label><input id="f_cl" list="cl2" value="${esc(r?r.clause:'')}"><datalist id="cl2">${clOpts(r&&r.standard||'ISO 9001')}</datalist></div>
+  <div><label>Department</label><select id="f_dept">${deptOptions()}</select></div>
+  <div><label>Vessel</label><select id="f_ves">${vesselOptions()}</select></div></div>
+  <div class="row"><div><label>Raised at audit (optional)</label><select id="f_au"><option value=""></option>${cache.audits.map(a=>`<option value="${a.id}" ${window._fa===a.id?'selected':''}>${esc(a.stage)} ${esc(ukd(a.date))} ${esc(a.dept||'')}</option>`).join('')}</select></div></div>
+  <label>Description of the nonconformity</label><textarea id="f_desc"></textarea>
+  <label>Relevant evidence</label><textarea id="f_ev">${r?esc(r.ref+': '+(r.response||'')):''}</textarea>
+  <label>Requirement</label><textarea id="f_req"></textarea>
+  <p><button class="btn" onclick="saveFinding('${r?r.id:''}')">Save finding</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+  if(r){$('f_dept').value=r.dept;$('f_ves').value=r.vessel||''}
+}
+async function saveFinding(reqId){
+  const d=$('f_desc').value.trim();if(!d)return alert('Describe the finding.');
+  const cl=$('f_cl').value.trim(),std=$('f_std').value;if(!cl)return alert('Choose the clause this finding refers to.');if(!(CLMAP[std]||[]).some(c=>c[0]===cl))return alert('Clause '+cl+' is not in the '+std+' list. Pick one from the suggestions, or change the standard.');
+  const doc={orgId,ref:ref($('f_type').value==='OFI'?'OFI':'NCR'),type:$('f_type').value,standard:$('f_std').value,clause:$('f_cl').value.trim(),dept:$('f_dept').value,vessel:$('f_ves').value,description:d,evidenceText:$('f_ev').value.trim(),requirement:$('f_req').value.trim(),requestId:reqId||'',auditId:$('f_au').value,status:'Open',raisedBy:me.uid,raisedByName:me.name||me.email,createdAt:ts()};
+  await db.collection(C.findings).add(doc);log('finding raised',doc.ref);closeDlg();await load();go('find');
+}
+function openFinding(id){
+  const f=cache.findings.find(x=>x.id===id);if(!f)return;
+  const acts=cache.actions.filter(a=>a.findingId===id);
+  openDlg(`<h3>${esc(f.ref)} · ${esc(f.type)}</h3>
+  <p class="muted">${esc(f.standard)} ${esc(f.clause)} · ${esc(f.dept||'')}${f.vessel?' · '+esc(f.vessel):''} · ${esc(f.status)}</p>
+  <p><b>Nonconformity:</b> ${esc(f.description)}</p><p><b>Evidence:</b> ${esc(f.evidenceText||'')}</p><p><b>Requirement:</b> ${esc(f.requirement||'')}</p>
+  <p><b>Actions:</b> ${acts.map(a=>esc(a.ref)+' ('+esc(a.status)+')').join(', ')||'<span class="muted">none yet</span>'}</p>
+  <div class="row">${f.type!=='OFI'?`<button class="btn" onclick="newAction('${id}')">Add corrective action</button>`:''}
+  ${isStaff()&&f.status!=='Closed'?`<button class="btn alt" onclick="closeFinding('${id}')">Close finding</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function closeFinding(id){
+  if(cache.actions.some(a=>a.findingId===id&&a.status!=='Closed'))return alert('Close its corrective actions first.');
+  await db.collection(C.findings).doc(id).update({status:'Closed',closedBy:me.uid,closedAt:ts()});log('finding closed',id);closeDlg();await load();go('find');
+}
+
+/* ---------- Actions ---------- */
+function renderAct(){
+  const A=mine(cache.actions).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+  const today=new Date().toISOString().slice(0,10);
+  $('main').innerHTML=`<div class="card"><table><tr><th>Ref</th><th>Finding</th><th>Owner</th><th>Due</th><th>Status</th><th></th></tr>
+  ${A.map(a=>{const f=cache.findings.find(x=>x.id===a.findingId);return `<tr><td>${esc(a.ref)}</td><td>${esc(f?f.ref:'')}</td><td>${esc(a.owner||'')}</td>
+  <td ${a.due&&a.due<today&&a.status!=='Closed'?'style="color:var(--bad)"':''}>${esc(ukd(a.due))}</td>
+  <td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td>
+  <td><button class="btn sm alt" onclick="openAction('${a.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No actions.</td></tr>'}</table></div>`;
+}
+function newAction(fid){
+  const f=cache.findings.find(x=>x.id===fid);closeDlg();
+  openDlg(`<h3>Corrective action for ${esc(f.ref)}</h3>
+  <label>Correction (immediate fix)</label><textarea id="x_cor"></textarea>
+  <label>Root cause</label><textarea id="x_cause"></textarea>
+  <label>Corrective action (to stop it recurring)</label><textarea id="x_act"></textarea>
+  <div class="row"><div><label>Owner</label><input id="x_own"></div><div><label>Due date</label><input id="x_due" type="date"></div></div>
+  <p><button class="btn" onclick="saveAction('${fid}')">Save action</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveAction(fid){
+  const f=cache.findings.find(x=>x.id===fid);const t=$('x_act').value.trim();if(!t)return alert('Enter the corrective action.');
+  const doc={orgId,ref:ref('ACT'),findingId:fid,dept:f.dept||'',correction:$('x_cor').value.trim(),cause:$('x_cause').value.trim(),action:t,owner:$('x_own').value.trim(),due:$('x_due').value,status:'Open',closureNote:'',createdBy:me.uid,createdAt:ts()};
+  await db.collection(C.actions).add(doc);log('action created',doc.ref);closeDlg();await load();go('act');
+}
+function openAction(id){
+  const a=cache.actions.find(x=>x.id===id);if(!a)return;const can=isStaff()||myDepts().includes(a.dept);
+  openDlg(`<h3>${esc(a.ref)}</h3><p class="muted">Owner ${esc(a.owner||'')} · due ${esc(ukd(a.due))} · ${esc(a.status)}</p>
+  <p><b>Correction:</b> ${esc(a.correction||'')}</p><p><b>Root cause:</b> ${esc(a.cause||'')}</p><p><b>Action:</b> ${esc(a.action)}</p>
+  <label>Closure note (what was done and how it was checked)</label><textarea id="c_note" ${can?'':'disabled'}>${esc(a.closureNote||'')}</textarea>
+  <p><label>Closure evidence</label><span id="fl">${fileLinks('action',id)}</span></p>
+  ${can&&a.status!=='Closed'?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('action','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can&&a.status==='Open'?`<button class="btn" onclick="setAct('${id}','Complete - awaiting verification')">Mark complete</button>`:''}
+  ${isStaff()&&a.status!=='Closed'?`<button class="btn" onclick="setAct('${id}','Closed')">Verify and close</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function setAct(id,st){
+  const n=$('c_note').value.trim();if(!n)return alert('Add a closure note first.');
+  await db.collection(C.actions).doc(id).update({status:st,closureNote:n,updatedBy:me.uid,updatedAt:ts()});log('action '+st,id);closeDlg();await load();go('act');
+}
+
+
+/* ---------- Legal register and library ---------- */
+const JURIS=['UK-wide','England','Scotland','Wales','Northern Ireland','EU','International','Nigeria','Guyana'];
+const EVAL=['Not assessed','Compliant','Partially compliant','Non-compliant','Not applicable'];
+async function loadLibrary(){
+  if(LIB)return LIB;
+  try{const s=await db.collection(C.library).get();if(!s.empty){LIB=s.docs.map(d=>Object.assign({id:d.id},d.data()));return LIB}}catch(_){}
+  try{const r=await fetch('iso/legal-library-seed.json');const j=await r.json();LIB=j.map(x=>Object.assign({id:'lib-'+x.sourceId,fromSeed:true},x))}catch(_){LIB=[]}
+  return LIB;
+}
+async function renderLegal(){
+  const lib=await loadLibrary();
+  const tab=(k,t)=>`<button class="btn ${legalTab===k?'':'alt'}" onclick="legalTab='${k}';renderLegal()">${t}</button> `;
+  let h=`<p>${tab('register','My register ('+cache.legal.length+')')}${tab('library','Library ('+lib.length+')')}${tab('docs','Documents ('+cache.docs.length+')')}${me.role==='owner'&&legalTab==='register'?'<button class="btn alt sm" onclick="preloadRegister()">Load GSSP register</button>':''}</p>`;
+  h+=legalTab==='register'?legalRegisterHtml():legalTab==='docs'?docsHtml():legalLibraryHtml(lib);
+  $('main').innerHTML=h;
+}
+function evalPill(e){return `<span class="pill ${e==='Compliant'||e==='Not applicable'?'done':e==='Non-compliant'?'bad':'open'}">${esc(e||'Not assessed')}</span>`}
+function legalRegisterHtml(){
+  const L=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(b.title));
+  const today=new Date().toISOString().slice(0,10);
+  return legStrip()+`<div class="card"><table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Owner</th><th>Evaluation</th><th>Next review</th><th></th></tr>
+  ${L.map(l=>`<tr><td>${esc(l.title)}${l.custom?' <span class="pill">own</span>':''}${hzFlag(l.title)}</td><td>${esc(l.jurisdiction||'')}</td><td>${esc(l.category||'')}</td><td>${esc(l.owner||'')}</td><td>${evalPill(l.evaluation)}</td>
+  <td ${l.nextReview&&l.nextReview<today?'style="color:var(--bad)"':''}>${esc(ukd(l.nextReview))}</td><td><button class="btn sm alt" onclick="openLegal('${l.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing selected yet. Open the Library tab and add the laws that apply to you.</td></tr>'}</table></div>`;
+}
+function libFiltered(lib){
+  const q=lf.q.toLowerCase();
+  return lib.filter(x=>(!lf.j||x.jurisdiction===lf.j)&&(!lf.c||x.category===lf.c)&&(!lf.s||(x.standards||[]).includes(lf.s))&&(!q||(x.title+' '+(x.summary||'')+' '+(x.regulator||'')).toLowerCase().includes(q)));
+}
+function legalLibraryHtml(lib){
+  const cats=[...new Set(lib.map(x=>x.category).filter(Boolean))].sort();
+  const have=new Set(cache.legal.map(l=>l.libraryId));
+  const list=libFiltered(lib);
+  const cnt=j=>lib.filter(x=>x.jurisdiction===j).length;
+  const seedBtn=(me.role==='owner'&&lib.length&&lib[0].fromSeed)?`<button class="btn alt sm" onclick="seedLibrary()">Publish seed to shared library</button>`:'';
+  return `<div class="card"><div class="row">
+    <div><label>Jurisdiction</label><select onchange="lf.j=this.value;renderLegal()"><option value="">All</option>${JURIS.map(j=>`<option ${lf.j===j?'selected':''} value="${j}">${j} (${cnt(j)})</option>`).join('')}</select></div>
+    <div><label>Category</label><select onchange="lf.c=this.value;renderLegal()"><option value="">All</option>${cats.map(c=>`<option ${lf.c===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+    <div><label>Standard</label><select onchange="lf.s=this.value;renderLegal()"><option value="">All</option>${['9001','14001','45001'].map(x=>`<option ${lf.s===x?'selected':''} value="${x}">ISO ${x}</option>`).join('')}</select></div>
+    <div><label>Search</label><input value="${esc(lf.q)}" onchange="lf.q=this.value;renderLegal()"></div></div>
+  <p class="muted">${list.length} shown. England, Wales, Northern Ireland and EU entries are still being added; use "Add your own" for anything missing. ${isStaff()?'<button class="btn sm" onclick="newCustomLaw()">+ Add your own</button> ':''}${seedBtn}</p>
+  <table><tr><th>Law or framework</th><th>Jurisdiction</th><th>Category</th><th>Regulator</th><th></th></tr>
+  ${list.map(x=>`<tr><td><b>${esc(x.title)}</b><div class="muted">${esc((x.summary||'').length>220?(x.summary.slice(0,220).replace(/\s+\S*$/,'')+'…'):(x.summary||''))}${x.url?` <a href="${esc(x.url)}" target="_blank" rel="noopener">source</a>`:''}</div></td><td>${esc(x.jurisdiction||'')}</td><td>${esc(x.category||'')}</td><td>${esc(x.regulator||'')}</td>
+  <td>${have.has(x.id)?'<span class="pill done">In register</span>':(isStaff()?`<button class="btn sm" onclick="addLaw('${esc(x.id)}')">Add</button>`:'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No matches.</td></tr>'}</table></div>`;
+}
+async function addLaw(id){
+  const x=LIB.find(l=>l.id===id);if(!x)return;
+  if(cache.legal.some(l=>l.libraryId===id))return;
+  await db.collection(C.legal).add({orgId,libraryId:id,title:x.title,category:x.category||'',jurisdiction:x.jurisdiction||'',regulator:x.regulator||'',url:x.url||'',summary:x.summary||'',standards:x.standards||[],custom:false,evaluation:'Not assessed',owner:'',evidenceText:'',notes:'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()});
+  log('law added to register',x.title);await load();go('legal');
+}
+function newCustomLaw(){
+  openDlg(`<h3>Add your own law or framework</h3>
+  <label>Title</label><input id="c_title">
+  <div class="row"><div><label>Jurisdiction</label><select id="c_j">${JURIS.map(j=>`<option>${j}</option>`).join('')}</select></div>
+  <div><label>Category</label><input id="c_cat" placeholder="e.g. Health and safety"></div><div><label>Regulator</label><input id="c_reg"></div></div>
+  <label>Link to the legislation</label><input id="c_url" placeholder="https://">
+  <label>What it requires of you</label><textarea id="c_sum"></textarea>
+  <p><button class="btn" onclick="saveCustomLaw()">Add to register</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveCustomLaw(){
+  const t=$('c_title').value.trim();if(!t)return alert('Enter a title.');
+  await db.collection(C.legal).add({orgId,libraryId:'custom-'+Date.now(),title:t,category:$('c_cat').value.trim(),jurisdiction:$('c_j').value,regulator:$('c_reg').value.trim(),url:$('c_url').value.trim(),summary:$('c_sum').value.trim(),standards:[],custom:true,evaluation:'Not assessed',owner:'',evidenceText:'',notes:'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()});
+  log('own law added',t);closeDlg();await load();go('legal');
+}
+function openLegal(id){
+  const l=cache.legal.find(x=>x.id===id);if(!l)return;const can=isStaff();
+  openDlg(`<h3>${esc(l.title)}</h3><p class="muted">${esc(l.jurisdiction||'')} · ${esc(l.category||'')} · ${esc(l.regulator||'')} ${l.url?`· <a href="${esc(l.url)}" target="_blank" rel="noopener">source</a>`:''}</p>
+  <p>${esc(l.summary||'')}</p>
+  <div class="row"><div><label>Evaluation</label><select id="l_ev" ${can?'':'disabled'}>${EVAL.map(e=>`<option ${l.evaluation===e?'selected':''}>${e}</option>`).join('')}</select></div>
+  <div><label>Owner</label><input id="l_own" value="${esc(l.owner||'')}" ${can?'':'disabled'}></div>
+  <div><label>Evaluated on</label><input id="l_on" type="date" value="${esc(l.evaluatedOn||'')}" ${can?'':'disabled'}></div>
+  <div><label>Next review</label><input id="l_nx" type="date" value="${esc(l.nextReview||'')}" ${can?'':'disabled'}></div></div>
+  <label>How you comply (arrangements and evidence)</label><textarea id="l_evt" ${can?'':'disabled'}>${esc(l.evidenceText||'')}</textarea>
+  <label>Notes or shortfall</label><textarea id="l_nt" ${can?'':'disabled'}>${esc(l.notes||'')}</textarea>
+  <p><label>Evidence files</label><span id="fl">${fileLinks('legal',id)}</span></p>
+  ${can?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('legal','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveLegal('${id}')">Save</button><button class="btn alt" onclick="removeLaw('${id}')">Remove from register</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveLegal(id){
+  await db.collection(C.legal).doc(id).update({evaluation:$('l_ev').value,owner:$('l_own').value.trim(),evaluatedOn:$('l_on').value,nextReview:$('l_nx').value,evidenceText:$('l_evt').value.trim(),notes:$('l_nt').value.trim(),updatedBy:me.uid,updatedAt:ts()});
+  log('law evaluated',id);closeDlg();await load();go('legal');
+}
+async function removeLaw(id){
+  if(!confirm('Remove this law from your register?'))return;
+  await db.collection(C.legal).doc(id).delete();log('law removed',id);closeDlg();await load();go('legal');
+}
+async function preloadRegister(){
+  const lib=await loadLibrary();let P=[];
+  try{P=await (await fetch('iso/gssp-register-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
+  const have=new Set(cache.legal.map(l=>l.libraryId));
+  const todo=P.filter(p=>!have.has(p.libraryId)&&lib.some(x=>x.id===p.libraryId));
+  if(!todo.length)return alert('Nothing to load: every entry is already in your register.');
+  if(!confirm('Add '+todo.length+' laws to your register with their evaluations and evidence? Existing entries are not changed.'))return;
+  for(let i=0;i<todo.length;i+=400){
+    const b=db.batch();
+    todo.slice(i,i+400).forEach(p=>{const x=lib.find(l=>l.id===p.libraryId);
+      b.set(db.collection(C.legal).doc(),{orgId,libraryId:x.id,title:x.title,category:x.category||'',jurisdiction:x.jurisdiction||'',regulator:x.regulator||'',url:x.url||'',summary:p.summary||x.summary||'',standards:x.standards||[],custom:false,evaluation:p.evaluation,owner:'',evidenceText:p.evidenceText||'',notes:p.notes||'',nextReview:'',evaluatedOn:'',createdBy:me.uid,createdAt:ts()})});
+    await b.commit();
+  }
+  log('register pre-loaded',todo.length+' laws');await load();go('legal');
+}
+async function seedLibrary(){
+  if(!confirm('Publish '+LIB.length+' seed entries to the shared library?'))return;
+  const b=db.batch();LIB.forEach(x=>{const o=Object.assign({},x);delete o.fromSeed;delete o.id;b.set(db.collection(C.library).doc(x.id),o)});
+  await b.commit();LIB=null;log('library seeded','');await renderLegal();
+}
+
+/* ---------- Certification journey: scope, Stage 1, Stage 2, decision, surveillance ---------- */
+const STAGES=['Stage 1','Stage 2','Surveillance 1','Surveillance 2','Recertification','Internal audit'];
+const ASTATUS=['Planned','In progress','Reported','Closed'];
+const DECISION=['Pending','Recommended','Not recommended - majors open','Deferred'];
+/* Stage 1 readiness checks. std: all = every standard, else the standard number. Wording is ours, tied to the clause. */
+const READY=[
+ {id:'scope',std:'all',cl:'4.3',t:'Scope is documented, names the products and services covered, and justifies any exclusion'},
+ {id:'context',std:'all',cl:'4.1/4.2',t:'External and internal issues and interested parties are determined and reviewed'},
+ {id:'policy',std:'all',cl:'5.2',t:'Policy is documented, communicated and available to interested parties'},
+ {id:'roles',std:'all',cl:'5.3',t:'Roles, responsibilities and authorities are assigned and communicated'},
+ {id:'risk',std:'all',cl:'6.1',t:'Risks and opportunities are determined, with actions planned'},
+ {id:'obj',std:'all',cl:'6.2',t:'Objectives are measurable, monitored and planned'},
+ {id:'comp',std:'all',cl:'7.2',t:'Competence evidence is held for people whose work affects the system'},
+ {id:'docs',std:'all',cl:'7.5',t:'Documented information is controlled and the required records exist'},
+ {id:'ops',std:'all',cl:'8.1',t:'Operational planning and control are in place for the processes in scope'},
+ {id:'ia',std:'all',cl:'9.2',t:'A full internal audit cycle has been completed and findings acted on'},
+ {id:'mr',std:'all',cl:'9.3',t:'Management review has been held with the required inputs and recorded results'},
+ {id:'ca',std:'all',cl:'10.2',t:'Nonconformity and corrective action process is working, with records'},
+ {id:'q8',std:'9001',cl:'8.2-8.7',t:'Customer requirements review, supplier control, release and nonconforming output controls are evidenced'},
+ {id:'asp',std:'14001',cl:'6.1.2',t:'Environmental aspects and impacts are determined, with significant aspects identified'},
+ {id:'lawE',std:'14001',cl:'6.1.3',t:'Compliance obligations are determined and evaluated (see legal register)'},
+ {id:'emE',std:'14001',cl:'8.2',t:'Emergency preparedness and response are planned and tested'},
+ {id:'haz',std:'45001',cl:'6.1.2',t:'Hazards are identified and risks assessed, including non-routine activities'},
+ {id:'lawH',std:'45001',cl:'6.1.3',t:'Legal and other requirements are determined and evaluated (see legal register)'},
+ {id:'part',std:'45001',cl:'5.4',t:'Consultation and participation of workers is in place'},
+ {id:'inc',std:'45001',cl:'10.2',t:'Incident investigation and its corrective actions are evidenced'}];
+const RSTAT=['Not checked','Ready','Gap','Not applicable'];
+const sid=std=>orgId+'_'+std.replace(/\s/g,'');
+function renderCert(){
+  const t=(k,n)=>`<button class="btn ${certTab===k?'':'alt'}" onclick="certTab='${k}';renderCert()">${n}</button> `;
+  $('main').innerHTML=`<p>${t('ctx','Context and parties ('+(cache.ctx||[]).length+')')}${t('scope','Scope')}${t('audits','Audits and stages ('+cache.audits.length+')')}${t('obj','Objectives and KPIs ('+cache.objectives.length+')')}${t('prog','Audit programme')}${t('evmap','Evidence map')}</p>`+({ctx:ctxHtml,scope:scopeHtml,audits:auditsHtml,obj:objHtml,prog:progHtml,evmap:evHtml}[certTab]||scopeHtml)();
+}
+/* ---------- Evidence map: for every clause of each standard, what evidence exists in the system ---------- */
+/* First-pass mapping of the policies to the clauses they evidence (by reference); the auditor should review it. */
+const DOCCL={"GSS-QMS-POL-07":["ISO 9001|5.2"],"GSS-ENV-POL-03":["ISO 14001|5.2"],"GSS-HSE-POL-02":["ISO 45001|5.2"],"GSS-HSE-POL-44":["ISO 45001|5.2","ISO 45001|5.3"],"GSS-QMS-POL-41":["ISO 9001|4.4","ISO 9001|5.2","ISO 9001|5.3","ISO 14001|4.4","ISO 14001|5.3","ISO 45001|4.4","ISO 45001|5.3"],"GSS-HR-POL-09":["ISO 9001|7.2","ISO 9001|7.3","ISO 14001|7.2","ISO 14001|7.3","ISO 45001|7.2","ISO 45001|7.3"],"GSS-QMS-POL-14":["ISO 14001|8.2","ISO 45001|8.2"],"GSS-HSE-POL-10":["ISO 45001|8.2"],"GSS-QMS-POL-15":["ISO 45001|8.1.2"],"GSS-QMS-POL-16":["ISO 45001|8.1.2"],"GSS-QMS-POL-04":["ISO 45001|8.1.2"],"GSS-QMS-POL-17":["ISO 45001|8.1.2"],"GSS-QMS-POL-11":["ISO 45001|8.1.2"],"GSS-QMS-POL-20":["ISO 45001|8.1.2"],"GSS-ADM-POL-43":["ISO 45001|8.1.2"],"GSS-HR-POL-08":["ISO 45001|8.1.2"],"GSS-HR-POL-31":["ISO 45001|8.1.2"],"GSS-ADM-POL-25":["ISO 45001|8.1.2"],"GSS-QMS-POL-38":["ISO 45001|8.1.2","ISO 45001|5.4"],"GSS-QMS-POL-22":["ISO 45001|5.4"],"GSS-MAR-POL-39":["ISO 9001|8.1","ISO 14001|8.1","ISO 45001|8.1.1"],"GSS-QMS-POL-18":["ISO 9001|8.4","ISO 14001|8.1","ISO 45001|8.1.4"],"GSS-QMS-POL-19":["ISO 14001|6.2.1","ISO 14001|4.2"],"GSS-QMS-POL-26":["ISO 14001|6.2.1","ISO 14001|4.2"],"GSS-QMS-POL-33":["ISO 45001|4.2"],"GSS-QMS-POL-23":["ISO 9001|7.5.3"],"GSS-ADM-POL-02":["ISO 9001|7.5.3"],"GSS-SEC-POL-05":["ISO 9001|7.1.3","ISO 9001|7.5.3"],"GSS-SEC-POL-42":["ISO 9001|7.1.3","ISO 9001|7.5.3"],"GSS-ADM-POL-30":["ISO 9001|7.4","ISO 14001|7.4.1","ISO 45001|7.4.1"],"GSS-QMS-POL-32":["ISO 9001|7.4","ISO 14001|7.4.1","ISO 45001|7.4.1"],"GSS-QMS-POL-12":["ISO 9001|5.1.1"],"GSS-ADM-POL-34":["ISO 9001|5.1.1"],"GSS-QMS-POL-24":["ISO 9001|8.4"],"GSS-QMS-POL-24a":["ISO 9001|8.4"],"GSS-HR-POL-01":["ISO 9001|7.1.2"],"GSS-HR-POL-06":["ISO 9001|7.1.2"],"GSS-QMS-POL-28":["ISO 9001|7.1.2"]};
+const clHit=(k,cl)=>!!cl&&(k===cl||cl.startsWith(k+'.')||k.startsWith(cl+'.'));
+function evMap(std){
+  const S=cache.sets||[],M=cache.meets||[],A=cache.audits||[];
+  const done=A.filter(a=>/complet|closed|done/i.test(a.status||'')&&(!a.standards||!a.standards.length||a.standards.includes(std)));
+  const mr=M.filter(m=>/management review/i.test(m.type||'')&&(!m.standards||!m.standards.length||m.standards.includes(std)));
+  const sc=((cache.scope.find(x=>x.id===sid(std))||{}).statement||'').trim(),pol=cache.docs.filter(d=>/policy/i.test(d.type||'')).length,
+    obj=cache.objectives.filter(o=>o.standard===std).length,lg=cache.legal.filter(l=>l.evaluation&&l.evaluation!=='Not assessed'&&l.evaluation!=='Not applicable').length,
+    sv=(cache.surveys||[]).filter(x=>x.status==='Answered'||x.status==='Reviewed').length;
+  return(CLMAP[std]||[]).map(([k,t])=>{
+    const src=[],add=(n,l)=>{if(n)src.push(n+' '+l)};
+    let n=0;S.forEach(s=>s.items.forEach(it=>{if(it.std===std&&clHit(k,it.cl)&&(it.answer==='Yes'||it.answer==='Partly')&&((it.files||[]).length||filesFor('auditset',s.id+'~'+it.qid).length))n++}));add(n,'answers with evidence');
+    n=cache.requests.filter(r=>r.status==='Accepted'&&r.standard===std&&clHit(k,r.clause)).length;add(n,'accepted requests');
+    n=done.filter(a=>(a.clauses||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'completed audits');
+    if(/^4\.[12]$/.test(k))add((cache.ctx||[]).length,'context records');
+    if(k==='4.3'&&sc)add(1,'scope statement');
+    n=cache.docs.filter(d=>(d.clauses||DOCCL[d.ref]||[]).some(c=>{const[a1,b]=c.split('|');return a1===std&&clHit(k,b)})).length;add(n,'policies and documents');
+    if(/^6\.2/.test(k))add(obj,'objectives');
+    if(/^9\.2/.test(k))add(done.length,'completed audits');
+    if(k==='9.3')add(mr.length,'management reviews');
+    if(std!=='ISO 9001'&&(k==='6.1.3'||k==='9.1.2'))add(lg,'evaluated laws');
+    if(std==='ISO 9001'&&k==='9.1.2')add(sv,'client questionnaires');
+    if(/^7\.5/.test(k))add(cache.docs.length,'controlled documents');
+    const f=cache.findings.filter(x=>x.standard===std&&x.status!=='Closed'&&clHit(k,x.clause)).length;
+    return{k,t,src,f};
+  });
+}
+function evPct(std){const m=evMap(std);return m.length?Math.round(100*m.filter(x=>x.src.length).length/m.length):0}
+function evHtml(){
+  return `<p class="muted">For every clause, what evidence the system holds today: evidenced answers, accepted requests, completed audits and the built-in records. A clause with no evidence is a gap to fill before the CB asks. Open findings are shown against the clause they were raised on.</p>`+STANDARDS.map(std=>{const m=evMap(std);
+  return `<div class="card"><h3 style="margin-top:0">${std}</h3>${qBar('of clauses have some evidence ('+m.filter(x=>x.src.length).length+' of '+m.length+')',evPct(std))}
+  <table><tr><th>Clause</th><th>Title</th><th>Evidence held</th><th>Open findings</th></tr>${m.map(x=>`<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td><td>${x.src.length?esc(x.src.join(', ')):'<span class="pill bad">gap</span>'}</td><td>${x.f?'<span class="pill open">'+x.f+'</span>':''}</td></tr>`).join('')}</table></div>`}).join('');
+}
+function scopeHtml(){
+  const can=isStaff();
+  return apprStrip('scope')+STANDARDS.map(std=>{const k=std.replace(/\s/g,'');const d=cache.scope.find(x=>x.id===sid(std))||{};const dis=can?'':'disabled';
+  return `<div class="card"><h3 style="margin-top:0">${std} scope</h3>
+  <label>Scope statement (types of products and services covered)</label><textarea id="${k}_st" ${dis}>${esc(d.statement||'')}</textarea>
+  <div class="row"><div><label>Sites</label><input id="${k}_si" value="${esc(d.sites||'')}" ${dis}></div><div><label>People in scope</label><input id="${k}_hc" value="${esc(d.headcount||'')}" ${dis}></div><div><label>Shifts</label><input id="${k}_sh" value="${esc(d.shifts||'')}" ${dis}></div></div>
+  <label>Exclusions, each with its justification (a requirement can only be excluded if it does not affect conformity of products and services)</label><textarea id="${k}_ex" ${dis}>${esc(d.exclusions||'')}</textarea>
+  ${can?`<p><button class="btn" onclick="saveScope('${std}')">Save ${std} scope</button> <span class="muted">${d.updatedOn?'Last saved '+esc(fmt(d.updatedOn)):''}</span></p>`:''}</div>`}).join('');
+}
+async function saveScope(std){
+  const k=std.replace(/\s/g,'');
+  await db.collection(C.scope).doc(sid(std)).set({orgId,standard:std,statement:$(k+'_st').value.trim(),sites:$(k+'_si').value.trim(),headcount:$(k+'_hc').value.trim(),shifts:$(k+'_sh').value.trim(),exclusions:$(k+'_ex').value.trim(),updatedBy:me.uid,updatedOn:ts()},{merge:true});
+  log('scope saved',std);await load();certTab='scope';go('cert');
+}
+function auditsHtml(){
+  const A=cache.audits.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  return `${isStaff()?'<p><button class="btn" onclick="openAudit()">+ New audit or stage</button></p>':''}
+  <div class="card"><table><tr><th>Stage</th><th>Date</th><th>Standards</th><th>Department</th><th>Lead</th><th>Status</th><th>Decision</th><th></th></tr>
+  ${A.map(a=>`<tr><td>${esc(a.stage)}</td><td>${esc(ukd(a.date))}</td><td>${esc((a.standards||[]).join(', '))}</td><td>${esc(a.dept||'')}</td><td>${esc(a.lead||'')}</td><td><span class="pill ${a.status==='Closed'?'done':'open'}">${esc(a.status)}</span></td><td>${esc(a.stage==='Stage 2'||a.stage==='Recertification'?(a.decision||'Pending'):'')}</td><td><button class="btn sm alt" onclick="openAudit('${a.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No audits yet. A usual path is Stage 1, then Stage 2, then surveillance.</td></tr>'}</table></div>`;
+}
+function liveChecks(stds){
+  const L=cache.legal,ev=L.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length;
+  const maj=cache.findings.filter(f=>f.type==='Major NC'&&f.status!=='Closed').length;
+  const min=cache.findings.filter(f=>f.type==='Minor NC'&&f.status!=='Closed').length;
+  const today=new Date().toISOString().slice(0,10);const late=cache.actions.filter(a=>a.status!=='Closed'&&a.due&&a.due<today).length;
+  return `<div class="msg"><b>Live position:</b> legal register ${ev} of ${L.length} evaluated · open major NCs ${maj} · open minor NCs ${min} · overdue actions ${late}${maj?'<br><b>Open major nonconformities usually have to be closed or accepted before certification can be recommended.</b>':''}</div>`;
+}
+function openAudit(id){
+  const a=id?cache.audits.find(x=>x.id===id):{stage:'Stage 1',standards:[],status:'Planned',ready:{}};if(!a)return;
+  const can=isStaff(),dis=can?'':'disabled',st=a.standards||[];
+  const items=READY.map(r=>{const v=(a.ready||{})[r.id]||{s:'Not checked',n:''};
+    return `<tr data-std="${r.std}"><td>${esc(r.cl)}</td><td>${esc(r.t)}</td><td><select id="rs_${r.id}" ${dis}>${RSTAT.map(x=>`<option ${v.s===x?'selected':''}>${x}</option>`).join('')}</select></td><td><input id="rn_${r.id}" value="${esc(v.n||'')}" ${dis}></td></tr>`}).join('');
+  openDlg(`<h3>${id?esc(a.stage):'New audit or stage'}</h3>
+  <div class="row"><div><label>Stage</label><select id="au_stage" ${dis} onchange="toggleStage()">${STAGES.map(x=>`<option ${a.stage===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Date</label><input id="au_date" type="date" value="${esc(a.date||'')}" ${dis}></div>
+  <div><label>Status</label><select id="au_status" ${dis}>${ASTATUS.map(x=>`<option ${a.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Department audited (departmental audits)</label><select id="au_dept" ${dis}><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${a.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
+  <label>Clauses covered by this audit</label><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
+  <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
+  <div id="au_s1">${liveChecks()}<label>Stage 1 readiness (documentation and preparedness for Stage 2)</label>
+   <div style="max-height:260px;overflow:auto"><table id="rdy"><tr><th>Clause</th><th>Check</th><th>Status</th><th>Note</th></tr>${items}</table></div></div>
+  <div id="au_s2"><label>Outcome and areas of concern to carry forward</label><textarea id="au_out" ${dis}>${esc(a.outcome||'')}</textarea>
+   <label>Certification decision</label><select id="au_dec" ${dis}>${DECISION.map(x=>`<option ${a.decision===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <p><label>Audit plan and report files</label><span id="fl">${id?fileLinks('audit',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('audit','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveAudit('${id||''}')">Save</button>`:''}${id?`<button class="btn alt" onclick="printAudit('${id}','plan')">Print audit plan</button><button class="btn alt" onclick="printAudit('${id}','report')">Print audit report</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  toggleStage();
+}
+function toggleStage(){
+  const stage=$('au_stage').value,sel=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value.replace('ISO ',''));showCl('ac',[...document.querySelectorAll('.au_std:checked')].map(x=>x.value));
+  $('au_s1').style.display=(stage==='Stage 1')?'':'none';
+  $('au_s2').style.display=(stage==='Stage 1'||stage==='Internal audit')?'none':'';
+  document.querySelectorAll('#rdy tr[data-std]').forEach(tr=>{const s=tr.dataset.std;tr.style.display=(s==='all'||sel.includes(s))?'':'none'});
+}
+async function saveAudit(id){
+  const standards=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value);
+  if(!standards.length||!$('au_date').value)return alert('Choose a date and at least one standard.');
+  const ready={};READY.forEach(r=>{ready[r.id]={s:$('rs_'+r.id).value,n:$('rn_'+r.id).value.trim()}});
+  const doc={orgId,stage:$('au_stage').value,date:$('au_date').value,status:$('au_status').value,standards,dept:$('au_dept').value,clauses:pickedCl('ac'),lead:$('au_lead').value.trim(),team:$('au_team').value.trim(),objectives:$('au_obj').value.trim(),ready,outcome:$('au_out').value.trim(),decision:$('au_dec').value,updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.audits).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.audits).add(doc)}
+  log('audit saved',doc.stage);closeDlg();await load();certTab='audits';go('cert');
+}
+
+/* ---------- Audit question sets: send to a department head or vessel (remote), or complete on the visit (in person) ---------- */
+const QMODE=['Remote (sent to respondent)','In person (auditor completes)'];
+const QANS=['Yes','Partly','No','Not applicable'];
+const QRES=['Conforming','Evidence missing','Improvement finding','Potential nonconformity','Not applicable'];
+const _c=(cl,t,sc,ev)=>['ISO 9001','ISO 14001','ISO 45001'].map(s=>({std:s,cl,sc:sc||'all',ev:ev!==false,t}));
+const QBANK=[
+ ..._c('4.3','Is the scope of the management system known to you, and does your work fall inside it?','all',false),
+ ..._c('5.2','Do you know where the policy is, and can you explain what it means for your work?','all',false),
+ ..._c('5.3','Are your roles, responsibilities and authorities written down and understood by your team?'),
+ ..._c('5.3','Who covers each key role in your area when the holder is away, and is that cover written down?'),
+ ..._c('5.3','Is it clear who can stop work, approve risk assessments and sign off documents in your area, and is that written down?'),
+ ..._c('5.3','Do the roles named in policies and procedures match the roles people actually hold today?'),
+ {std:'ISO 14001',cl:'5.3',sc:'all',ev:true,t:'Is someone named as responsible for environmental matters in your area (spills, waste, fuel), and do they know it?'},
+ {std:'ISO 45001',cl:'5.3',sc:'all',ev:true,t:'Are the people responsible for health and safety in your area named, including emergency roles, and do your workers know who they are?'},
+ ..._c('7.2','Are training, qualification and competence records held for everyone doing work that affects the system?'),
+ ..._c('7.3','Are your people aware of the policy, their contribution and the consequence of not conforming?','all',false),
+ ..._c('7.5.3','Are the controlled documents you use current, and are old versions withdrawn?'),
+ ..._c('9.2.1','Were your internal audit findings from the last audit actioned and closed on time?'),
+ ..._c('10.2','Show how a recent nonconformity or incident was investigated and the corrective action closed.'),
+ {std:'ISO 9001',cl:'5.1.2',sc:'all',ev:true,t:'How are customer requirements and satisfaction monitored for your work?'},
+ {std:'ISO 9001',cl:'6.2',sc:'all',ev:true,t:'Are the quality objectives that apply to you measured, and what is the latest result?'},
+ {std:'ISO 9001',cl:'7.1.3',sc:'office',ev:true,t:'Is the infrastructure needed for your work (buildings, equipment, software) maintained?'},
+ {std:'ISO 9001',cl:'7.1.5',sc:'all',ev:true,t:'Is measuring and monitoring equipment you use calibrated or verified, with records?'},
+ {std:'ISO 9001',cl:'8.1',sc:'all',ev:true,t:'Are your operational processes planned and controlled, with criteria for acceptance?'},
+ {std:'ISO 9001',cl:'8.4',sc:'all',ev:true,t:'Are external providers you use evaluated, approved and monitored, and is the list current?'},
+ {std:'ISO 9001',cl:'8.5.1',sc:'vessel',ev:true,t:'Are work instructions, checklists and records completed for operations on board or on site?'},
+ {std:'ISO 9001',cl:'8.7',sc:'all',ev:true,t:'How are nonconforming products, services or outputs identified and controlled?'},
+ {std:'ISO 9001',cl:'9.1.2',sc:'all',ev:true,t:'Is customer feedback collected and acted on? Provide the latest example.'},
+ {std:'ISO 14001',cl:'6.1.2',sc:'all',ev:true,t:'Are the environmental aspects of your activities identified, with significant aspects known to your team?'},
+ {std:'ISO 14001',cl:'6.1.3',sc:'all',ev:true,t:'Do you know which legal and other compliance obligations apply to your activities, and are they evaluated?'},
+ {std:'ISO 14001',cl:'8.1',sc:'vessel',ev:true,t:'Are controls for fuel, oil, waste and discharge on board in place and records kept?'},
+ {std:'ISO 14001',cl:'8.1',sc:'office',ev:true,t:'Are waste segregation, energy use and supplier controls operated as planned?'},
+ {std:'ISO 14001',cl:'8.2',sc:'all',ev:true,t:'Are spill and environmental emergency arrangements in place, and when were they last tested?'},
+ {std:'ISO 14001',cl:'9.1.2',sc:'all',ev:true,t:'Has compliance with legal obligations been evaluated recently, and what was the outcome?'},
+ {std:'ISO 45001',cl:'5.4',sc:'all',ev:true,t:'How are workers consulted and involved in health and safety? Show recent meeting or toolbox records.'},
+ {std:'ISO 45001',cl:'6.1.2',sc:'all',ev:true,t:'Are hazards identified and risk assessments current for all your activities, including non-routine work?'},
+ {std:'ISO 45001',cl:'6.1.3',sc:'all',ev:true,t:'Are the legal requirements that apply to your activities identified and evaluated?'},
+ {std:'ISO 45001',cl:'8.1.2',sc:'all',ev:true,t:'Show how controls (elimination, substitution, engineering, administrative, PPE) are applied to your main risks.'},
+ {std:'ISO 45001',cl:'8.1.3',sc:'all',ev:true,t:'Are changes to equipment, process or people assessed for health and safety effect before they are made?'},
+ {std:'ISO 45001',cl:'8.1.4',sc:'all',ev:true,t:'Are contractors and visitors given safety information and controlled?'},
+ {std:'ISO 45001',cl:'8.2',sc:'vessel',ev:true,t:'Are drills (fire, abandon ship, man overboard, medical) carried out and recorded?'},
+ {std:'ISO 45001',cl:'8.2',sc:'office',ev:true,t:'Are fire, first aid and emergency arrangements tested, with records?'},
+ {std:'ISO 45001',cl:'9.1.1',sc:'all',ev:true,t:'Are incidents, near misses and safety observations reported and counted for your area?'}
+];
+function qMatches(item,stds,clauses,target,vessel){
+  if(!stds.includes(item.std))return false;
+  if(clauses.length){const hit=clauses.some(c=>{const[s,k]=c.split('|');return s===item.std&&(k===item.cl||item.cl.startsWith(k+'.')||k.startsWith(item.cl+'.'))});if(!hit)return false}
+  const isV=/vessel|dive|boat/i.test(target||'')||!!vessel;
+  if(item.sc==='vessel'&&!isV)return false;
+  if(item.sc==='office'&&isV)return false;
+  return true;
+}
+function qAssess(it){
+  if(!it.answer)return '';
+  if(it.answer==='Not applicable')return 'Not applicable';
+  if(it.answer==='No')return 'Potential nonconformity';
+  if(it.answer==='Partly')return 'Improvement finding';
+  const n=filesFor('auditset',it.fid).length+(it.files||[]).length;
+  return(it.ev&&!n)?'Evidence missing':'Conforming';
+}
+function qStats(S){
+  let t=0,a=0,c=0,e=0,ne=0;
+  S.forEach(s=>s.items.forEach(it=>{if(it.answer==='Not applicable')return;t++;const f=s.id+'~'+it.qid;if(it.answer){a++;const r=it.final||qAssess(Object.assign({},it,{fid:f}));if(r==='Conforming')c++}
+    if(it.ev){ne++;if(filesFor('auditset',f).length)e++}}));
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  return{t,a,c,ansP:p(a,t),conP:p(c,t),evP:p(e,ne)};
+}
+function qBar(label,v){const c=v>=80?'g':v>=40?'a':'r';return `<div style="margin:6px 0"><b>${v}%</b> ${label}<div class="bar"><div class="${c}" style="width:${v}%"></div></div></div>`}
+function qStrip(S){const x=qStats(S);return `<div class="card"><b>Where we are</b> <span class="muted">(${x.a} of ${x.t} applicable questions answered)</span>${qBar('answered',x.ansP)}${qBar('conforming (answered and evidenced)',x.conP)}${qBar('of evidence-expected questions have a file attached',x.evP)}</div>`}
+function legStats(){
+  const L=cache.legal,t=L.filter(l=>l.evaluation!=='Not applicable'),p=(x,y)=>y?Math.round(100*x/y):0;
+  const ev=t.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length,
+    evi=t.filter(l=>(l.evidenceText||'').trim()||filesFor('legal',l.id).length).length,
+    ok=t.filter(l=>l.evaluation==='Compliant').length;
+  return{n:t.length,evP:p(ev,t.length),eviP:p(evi,t.length),okP:p(ok,t.length)};
+}
+function legStrip(){const x=legStats();return `<div class="card"><b>Legal register: where we are</b> <span class="muted">(${x.n} applicable laws)</span>${qBar('evaluated',x.evP)}${qBar('with evidence recorded',x.eviP)}${qBar('compliant',x.okP)}</div>`}
+/* ---------- Audit briefs: what is being checked, what we need from you, what to have ready; who it goes to ---------- */
+const BRIEFS={
+ '':{who:'dept',what:'A routine check of how the management system is working in your department: policy awareness, roles, training records, documents, incidents and corrective actions, and the controls for your own work.',need:'Answer each question honestly. Yes means you can show it. Partly or No is fine and helps us improve. Add a short note where useful.',ready:['Training and competence records','Current controlled documents and forms in use','A recent incident or nonconformity and how it was closed']},
+ 'Purchasing and external providers':{who:'dept',what:'How external providers (suppliers, contractors, hire companies) are approved, evaluated and monitored.',need:'The current list of providers you use and evidence of how they were approved and checked.',ready:['Approved provider list','Latest provider evaluations or reviews','A recent purchase order and the supplier file behind it']},
+ 'Competence and training':{who:'dept',what:'Whether people doing work that affects safety, quality or the environment are competent, and records prove it.',need:'Training and certificate records for your people, and how gaps are found and closed.',ready:['Training matrix or records','Certificates that are due to expire','Inductions for new starters']},
+ 'Legal compliance evaluation':{who:'you',what:'Whether the legal register is complete, current and evaluated for compliance (ISO 14001 and 45001 clause 9.1.2).',need:'Done by the auditor against the legal register, the horizon scan and the evidence recorded on each law.',ready:['Legal register with evaluations and dates','Recent horizon scan outputs','Evidence of any compliance checks']},
+ 'Environmental aspects and impacts':{who:'dept',what:'Whether the environmental aspects of your activities are identified and the significant ones are controlled.',need:'Tell us how your work affects the environment (fuel, oil, waste, discharge, energy) and what controls you apply.',ready:['Aspects and impacts register entries for your area','Waste and fuel records','Spill kit checks']},
+ 'Hazard identification and risk assessment':{who:'dept',what:'Whether hazards are identified and risks assessed for all your activities, including non-routine work.',need:'Show the current risk assessments for your main activities and how changes are assessed.',ready:['Current risk assessments for your main tasks','A recent change assessed for safety','Examples of controls applied']},
+ 'Emergency preparedness and drills':{who:'dept',what:'Whether emergency arrangements are in place and tested (fire, abandon ship, man overboard, medical, spill).',need:'Dates and records of drills and tests, and what was learned.',ready:['Drill records and dates','Emergency equipment checks','Actions from the last drill']},
+ 'Roles and responsibilities':{who:'you',what:'Whether roles, responsibilities and authorities (clause 5.3) are defined, current and match what people actually do, including cover for key roles.',need:'Done by the auditor against the roles and responsibilities matrix, the organisation chart, key appointments and the policies.',ready:['Roles and responsibilities matrix','Organisation chart and key appointments (DPA, competent person)','Cover arrangements for key roles']},
+ 'Incident investigation and corrective actions':{who:'you',what:'Whether incidents and near misses are investigated and their corrective actions are closed (ISO 45001 clause 10.2).',need:'Done by the auditor from the incident log, investigation reports and the actions register.',ready:['Incident and near miss log','Investigation reports','Actions register with closure dates']},
+ 'Worker consultation and participation':{who:'dept',what:'How workers are consulted and involved in health and safety.',need:'Show how your people raise concerns and are consulted, with recent records.',ready:['Toolbox talk or safety meeting records','How concerns are reported and answered','Safety observations']}};
+const briefFor=t=>BRIEFS[t||'']||BRIEFS[''];
+const briefTxt=b=>'What this is: '+b.what+'\nWhat we need from you: '+b.need+'\nPlease have ready: '+b.ready.join('; ')+'.';
+/* ---------- Monthly checks: which departments have answered a question set in the last 30 days ---------- */
+function chkData(){
+  const cut=Date.now()/1000-30*86400,S=cache.sets||[];
+  return cache.depts.map(d=>{
+    const mine=S.filter(x=>x.dept===d.name),
+      done=mine.filter(x=>(x.status==='Answered'||x.status==='Assessed')&&((x.answeredAt&&x.answeredAt.seconds)||0)>=cut),
+      wait=mine.filter(x=>x.status==='Sent'&&((x.createdAt&&x.createdAt.seconds)||0)>=cut),
+      last=mine.map(x=>(x.answeredAt&&x.answeredAt.seconds)||0).sort((a,b)=>b-a)[0]||0;
+    return{name:d.name,state:done.length?'Checked':wait.length?'Waiting for answers':'Not checked',last};
+  }).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function chkStrip(){
+  const D=chkData(),n=D.filter(x=>x.state==='Checked').length;
+  return `<div class="card"><b>Checks in the last 30 days</b> <span class="muted">(${n} of ${D.length} departments have answered a question set)</span>${qBar('of departments checked',D.length?Math.round(100*n/D.length):0)}
+  <table><tr><th>Department</th><th>This month</th><th>Last answered</th></tr>${D.map(x=>`<tr><td>${esc(x.name)}</td><td><span class="pill ${x.state==='Checked'?'done':'open'}">${x.state}</span></td><td>${x.last?esc(ukd(new Date(x.last*1000).toISOString().slice(0,10))):'<span class="muted">never</span>'}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Add departments in Setup first.</td></tr>'}</table></div>`;
+}
+const qSets=()=>mine(cache.sets||[]);
+function renderSets(){
+  const S=qSets().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="newSet()">+ New question set</button></p>':''}${qStrip(S)}${chkStrip()}
+  <div class="card"><table><tr><th>Ref</th><th>Sent to</th><th>Mode</th><th>Questions</th><th>Answered</th><th>%</th><th>Due</th><th>Status</th><th></th></tr>
+  ${S.map(s=>{const n=s.items.length,a=s.items.filter(i=>i.answer).length;return `<tr><td>${esc(s.ref)}</td><td>${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</td><td>${esc(s.mode.split(' (')[0])}</td><td>${n}</td><td>${a}</td><td>${n?Math.round(100*a/n):0}%</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Assessed'?'done':'open'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSet('${s.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">No question sets yet.</td></tr>'}</table></div>`+svHtml();
+}
+function newSet(){
+  openDlg(`<h3>New audit question set</h3>
+  <div class="row"><div><label>Audit (sets the standards and clauses)</label><select id="qs_au" onchange="setPreview()"><option value="">(choose standards below)</option>${cache.audits.map(a=>`<option value="${a.id}">${esc(a.stage)} ${esc(ukd(a.date))} ${esc(a.dept||'')}</option>`).join('')}</select></div>
+  <div><label>Send to department</label><select id="qs_dept" onchange="setPreview()">${deptOptions()}</select></div>
+  <div><label>Vessel (optional)</label><select id="qs_ves" onchange="setPreview()">${vesselOptions()}</select></div></div>
+  <p><label>Standards (used when no audit is chosen)</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="qs_std" value="${x}" checked style="width:auto" onchange="setPreview()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Mode</label><select id="qs_mode">${QMODE.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label>Due date</label><input id="qs_due" type="date"></div></div>
+  <p class="muted" id="qs_pre"></p>
+  <p><button class="btn" onclick="saveSet()">Create question set</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);setPreview();
+}
+function setItems(){
+  const au=cache.audits.find(x=>x.id===$('qs_au').value);
+  const stds=au&&au.standards&&au.standards.length?au.standards:[...document.querySelectorAll('.qs_std:checked')].map(x=>x.value);
+  const cls=au?(au.clauses||[]):[];
+  return{au,stds,items:QBANK.filter(q=>qMatches(q,stds,cls,$('qs_dept').value,$('qs_ves').value.trim()))};
+}
+function setPreview(){const r=setItems(),b=briefFor(r.au&&r.au.topic);$('qs_pre').textContent=r.items.length+' questions selected for '+(r.stds.join(', ')||'no standard')+'.'+(b.who==='you'?' This audit is normally done by you against records, not sent to a department; you can still send a question set if you want one.':'')}
+async function saveSet(){
+  const r=setItems();if(!r.items.length||!$('qs_dept').value)return alert('Choose a department and at least one standard with matching questions.');
+  const sref=ref('QS');
+  const items=r.items.map((q,i)=>({fid:'',qid:'q'+(i+1),std:q.std,cl:q.cl,text:q.t,ev:q.ev,answer:'',note:'',result:'',final:''}));
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:sref,auditId:r.au?r.au.id:'',dept:$('qs_dept').value,vessel:$('qs_ves').value.trim(),mode:$('qs_mode').value,due:$('qs_due').value,status:'Sent',brief:briefFor(r.au&&r.au.topic),items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const d=await db.collection('iso_auditsets').add(doc);log('question set created',sref);closeDlg();await load();go('sets');
+}
+function openSet(id){
+  const s=cache.sets.find(x=>x.id===id);if(!s)return;
+  const mineD=isStaff()||myDepts().includes(s.dept);
+  const canAns=mineD&&s.status!=='Assessed'&&(s.mode.startsWith('Remote')||isStaff());
+  const staff=isStaff();
+  openDlg(`<h3>${esc(s.ref)} · ${esc(s.dept)}${s.vessel?' · '+esc(s.vessel):''}</h3>
+  <p class="muted">${esc(s.mode)} · due ${esc(s.due?ukd(s.due):'not set')} · ${esc(s.status)}</p>${qStrip([s])}
+  ${staff&&s.mode.startsWith('Remote')&&s.status==='Sent'?`<div class="card"><b>Send to the respondent</b><div class="muted">${s.sentTo?'Last sent to '+esc(s.sentTo)+' on '+esc(fmt(s.sentOn)):'Not sent yet.'} They need no login: they open the link, answer, attach evidence and press Submit, and it comes back here.</div>
+  <div class="row"><div><label>Email address</label><input id="qe_to" value="${esc(s.sentTo||'')}"></div><div><label>Their name</label><input id="qe_nm" value="${esc(s.respondent||'')}"></div></div>
+  <p><button class="btn" onclick="emailSet('${id}')">Open email to send</button> <button class="btn alt" onclick="copySetLink('${id}')">Copy link</button></p></div>`:''}
+  <div style="max-height:62vh;overflow:auto">${s.items.map((it,i)=>{const fid=id+'~'+it.qid;it.fid=fid;const res=qAssess(it);
+   return `<div class="card" style="margin:6px 0"><b>${esc(it.std)} ${esc(it.cl)}</b> — ${esc(it.text)}${it.ev?' <span class="muted">(evidence expected)</span>':''}
+   <div class="row"><div><label>Answer</label><select id="qa_${i}" ${canAns?'':'disabled'} onchange="qLive(${i})"><option value=""></option>${QANS.map(x=>`<option ${it.answer===x?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label>Note</label><input id="qn_${i}" value="${esc(it.note||'')}" ${canAns?'':'disabled'}></div></div>
+   <span id="qf_${i}">${fileLinks('auditset',fid)}</span>${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} (from respondent)</a>`).join('')}
+   ${canAns?`<div><input type="file" id="qu_${i}" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upSet('${id}',${i})">Upload</button></div>`:''}
+   <div class="muted" id="qr_${i}">Proposed: <b>${esc(res||'awaiting answer')}</b></div>
+   ${staff&&s.status!=='Sent'||staff&&s.mode.startsWith('In')?`<label>Confirmed result</label><select id="qc_${i}" onchange="qFinal(${i})"><option value=""></option>${QRES.map(x=>`<option ${(it.final||'')===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`}).join('')}</div>
+  <div class="row">${canAns?`<button class="btn alt" onclick="saveSetAns('${id}',false)">Save draft</button><button class="btn" onclick="saveSetAns('${id}',true)">Submit answers</button>`:''}
+  ${staff&&s.status!=='Sent'?`<button class="btn" onclick="confirmSet('${id}')">Confirm results and raise findings</button>`:''}
+  <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  window._set=s;
+}
+function qLive(i){const s=window._set,it=s.items[i];it.answer=$('qa_'+i).value;$('qr_'+i).innerHTML='Proposed: <b>'+esc(qAssess(it)||'awaiting answer')+'</b>'}
+function qFinal(i){window._set.items[i].final=$('qc_'+i).value}
+const setLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?s='+id;
+async function emailSet(id){
+  const s=window._set,to=$('qe_to').value.trim(),nm=$('qe_nm').value.trim();if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'Please complete this short audit question set for '+s.dept+(s.vessel?' ('+s.vessel+')':'')+(s.due?' by '+ukd(s.due):'')+'.\n\n'+briefTxt(s.brief||BRIEFS[''])+'\n\nOpen it here, no login needed:\n'+setLink(id)+'\n\nAnswer each question, add a note and attach any evidence asked for (photos or documents), then press Submit. You can save and come back to the same link.\n\nThank you,\n'+(me.name||'');
+  await db.collection('iso_auditsets').doc(id).update({sentTo:to,respondent:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Audit question set '+s.ref+' for '+s.dept)+'&body='+encodeURIComponent(body);
+}
+function copySetLink(id){const l=setLink(id);if(navigator.clipboard)navigator.clipboard.writeText(l).then(()=>alert('Link copied.'),()=>prompt('Copy this link',l));else prompt('Copy this link',l)}
+async function upSet(id,i){
+  const s=window._set,it=s.items[i],input=$('qu_'+i);if(!input.files.length)return alert('Choose a file first.');
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${orgId}/evidence/${it.fid}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
+      const rec={orgId,parentType:'auditset',parentId:it.fid,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
+      const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
+    }catch(e){alert('Upload failed for '+f.name+'. '+friendly(e))}
+  }
+  input.value='';$('qf_'+i).innerHTML=fileLinks('auditset',it.fid);qLive(i);
+}
+async function saveSetAns(id,submit){
+  const s=window._set;s.items.forEach((it,i)=>{it.answer=$('qa_'+i).value;it.note=$('qn_'+i).value.trim()});
+  if(submit&&s.items.some(it=>!it.answer))return alert('Answer every question, or choose Not applicable.');
+  s.items.forEach(it=>{it.result=qAssess(it);delete it.fid});
+  await db.collection('iso_auditsets').doc(id).update({items:s.items,status:submit?'Answered':s.status,answeredBy:me.uid,answeredAt:ts()});
+  log(submit?'question set answered':'question set saved',s.ref);closeDlg();await load();go('sets');
+}
+async function confirmSet(id){
+  const s=window._set;let n=0;const batch=db.batch();
+  s.items.forEach(it=>{it.final=it.final||qAssess(it);it.result=qAssess(it)});
+  const mk=(it,type)=>({orgId,ref:ref(type==='OFI'?'OFI':'NCR'),type,standard:it.std,clause:it.cl,dept:s.dept,vessel:s.vessel||'',description:it.text+(it.note?' — '+it.note:''),evidenceText:'Question set '+s.ref+': answer "'+it.answer+'"'+(it.final==='Evidence missing'?', no evidence attached':''),requirement:'',auditId:s.auditId||'',setId:id,status:'Open',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()});
+  s.items.forEach(it=>{
+    if(it.final==='Potential nonconformity'){batch.set(db.collection(C.findings).doc(),mk(it,'Minor NC'));n++}
+    else if(it.final==='Improvement finding'||it.final==='Evidence missing'){batch.set(db.collection(C.findings).doc(),mk(it,'OFI'));n++}
+  });
+  if(!confirm(n+' findings will be raised (nonconformities as Minor NC for you to upgrade if needed; improvement findings and missing evidence as OFI). Continue?'))return;
+  s.items.forEach(it=>{delete it.fid});
+  batch.update(db.collection('iso_auditsets').doc(id),{items:s.items,status:'Assessed',assessedBy:me.uid,assessedAt:ts()});
+  await batch.commit();log('question set assessed',s.ref);closeDlg();await load();go('sets');
+}
+
+/* ---------- Meetings (management review, H&S committee) and top management approval ---------- */
+const MTYPES=['Management review','H&S committee','Other meeting'];
+const MROLE=['Chaired','Attended','Presented','Minute-taker','Not present'];
+const MCOMMON=['Status of actions from previous management reviews','Changes in external and internal issues relevant to the system','Nonconformities and corrective actions','Monitoring and measurement results, and progress against objectives','Audit results (internal and external)','Performance of external providers','Adequacy of resources','Risks and opportunities, and the effectiveness of actions taken','Opportunities for improvement'];
+const MSTD={'ISO 9001':['Customer satisfaction and feedback from relevant interested parties','Process performance and conformity of products and services'],
+ 'ISO 14001':['Fulfilment of compliance obligations (legal register and horizon review)','Communications from interested parties, including complaints','Significant environmental aspects and any change to them'],
+ 'ISO 45001':['Fulfilment of legal requirements (legal register and horizon review)','Incidents, nonconformities and corrective actions','Consultation and participation of workers','Communications from interested parties, including complaints']};
+const MOUT=['Conclusions on suitability, adequacy and effectiveness of the system','Opportunities for continual improvement','Any need for changes to the system','Resources needed','Actions where objectives have not been achieved'];
+const MHS=['Actions from the last meeting','Incidents and near misses reviewed','Risk assessments and changes consulted on','Concerns and suggestions raised by workers or their representatives','Inspection and audit findings','Legal and horizon updates'];
+function mAgenda(type,stds){
+  if(type==='Management review'){const a=MCOMMON.slice();(stds||[]).forEach(s=>(MSTD[s]||[]).forEach(x=>{if(!a.includes(x))a.push(x)}));return a.concat(MOUT)}
+  if(type==='H&S committee')return MHS;return [];
+}
+function mWarn(m,files){
+  const w=[];if(m.status!=='Held')return w;
+  const ag=mAgenda(m.type,m.standards),tk=m.inputs||[],miss=ag.filter(x=>!tk.includes(x));
+  if(m.type==='Management review'){
+    if(!m.topMgmt)w.push('Top management is not recorded as present. A management review has to be carried out by top management.');
+    if(!(m.standards||[]).length)w.push('No standard selected, so the required inputs cannot be checked.');
+    if(miss.length)w.push(miss.length+' required input or output item(s) not covered: '+miss.slice(0,3).join('; ')+(miss.length>3?'; and more':''));
+    if(!(m.decisions||'').trim())w.push('No decisions or outputs recorded.');
+  }
+  if(m.type==='H&S committee'&&!(m.decisions||'').trim())w.push('No decisions or actions recorded.');
+  if(files===0)w.push('No minutes or evidence attached.');
+  return w;
+}
+function mStrip(){
+  const M=cache.meets||[],held=M.filter(m=>m.status==='Held'),today=new Date(),yr=new Date(today);yr.setFullYear(yr.getFullYear()-1);const lim=yr.toISOString().slice(0,10);
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  const mins=held.filter(m=>filesFor('meeting',m.id).length).length,ok=held.filter(m=>!mWarn(m,filesFor('meeting',m.id).length).length).length;
+  const rows=STANDARDS.map(s=>{const l=held.filter(m=>m.type==='Management review'&&(m.standards||[]).includes(s)&&m.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<div>${s}: ${l?'<span class="pill done">last review '+esc(ukd(l.date))+'</span>':'<span class="pill bad">no management review in the last 12 months</span>'}</div>`}).join('');
+  return `<div class="card"><b>Where we are</b> <span class="muted">(${held.length} meetings held)</span>${qBar('held meetings with minutes attached',p(mins,held.length))}${qBar('held meetings with no gaps against the checks below',p(ok,held.length))}<div style="margin-top:6px">${rows}</div></div>`;
+}
+function renderMeet(){
+  const M=(cache.meets||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button></p>':''}${mStrip()}
+  <div class="card"><table><tr><th>Date</th><th>Meeting</th><th>Standards</th><th>My part</th><th>Status</th><th>Files</th><th>Checks</th><th></th></tr>
+  ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
+}
+function openMeet(id){
+  const m=id?cache.meets.find(x=>x.id===id):{type:MTYPES[0],status:'Held',standards:[...STANDARDS],inputs:[],myRole:'Chaired'};if(!m)return;
+  const can=isStaff(),dis=can?'':'disabled';window._meet=m;
+  openDlg(`<h3>${id?esc(m.type)+' · '+esc(ukd(m.date)):'Add meeting'}</h3>
+  <div class="row"><div><label>Meeting</label><select id="m_type" ${dis} onchange="mRedraw()">${MTYPES.map(x=>`<option ${m.type===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Date</label><input id="m_date" type="date" value="${esc(m.date||'')}" ${dis}></div>
+  <div><label>Status</label><select id="m_st" ${dis} onchange="mChk()"><option ${m.status==='Planned'?'selected':''}>Planned</option><option ${m.status==='Held'?'selected':''}>Held</option></select></div>
+  <div><label>My part</label><select id="m_role" ${dis}>${MROLE.map(x=>`<option ${m.myRole===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="m_std" value="${x}" ${(m.standards||[]).includes(x)?'checked':''} ${dis} style="width:auto" onchange="mRedraw()"> ${x}</label>`).join('')}</p>
+  <div class="row"><div><label>Chair</label><input id="m_chair" value="${esc(m.chair||'')}" ${dis}></div><div><label>Attendees</label><input id="m_att" value="${esc(m.attendees||'')}" ${dis}></div></div>
+  <label style="font-weight:400"><input type="checkbox" id="m_top" ${m.topMgmt?'checked':''} ${dis} style="width:auto" onchange="mChk()"> Top management present (the Managing Director or a director)</label>
+  <label id="m_aglab">Covered at the meeting</label><div id="m_ag" style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px"></div>
+  <label>Decisions and outputs</label><textarea id="m_dec" ${dis} oninput="mChk()">${esc(m.decisions||'')}</textarea>
+  <label>Actions arising (who, what, by when; raise them in Actions as well)</label><textarea id="m_act" ${dis}>${esc(m.actionsText||'')}</textarea>
+  <p><label>Agenda, minutes and evidence</label><span id="fl">${id?fileLinks('meeting',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('meeting','${id}')">Upload selected</button></p>`:''}
+  <div id="m_warn"></div>
+  <div class="row">${can?`<button class="btn" onclick="saveMeet('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  mDraw(m.inputs||[]);
+}
+function mCur(){return{type:$('m_type').value,status:$('m_st').value,topMgmt:$('m_top').checked,decisions:$('m_dec').value,standards:[...document.querySelectorAll('.m_std:checked')].map(x=>x.value),inputs:[...document.querySelectorAll('.m_in:checked')].map(x=>x.value)}}
+function mDraw(ticked){
+  const c=mCur(),ag=mAgenda(c.type,c.standards),dis=isStaff()?'':'disabled';
+  $('m_ag').innerHTML=ag.map(t=>`<label style="display:block;font-weight:400"><input type="checkbox" class="m_in" value="${esc(t)}" ${ticked.includes(t)?'checked':''} ${dis} style="width:auto" onchange="mChk()"> ${esc(t)}</label>`).join('')||'<span class="muted">No agenda checks for this meeting type.</span>';
+  $('m_aglab').textContent=c.type==='Management review'?'Management review inputs and outputs covered (clause 9.3 of each standard selected)':c.type==='H&S committee'?'Suggested agenda items covered':'Covered at the meeting';
+  mChk();
+}
+function mRedraw(){mDraw(mCur().inputs)}
+function mChk(){const c=mCur(),m=window._meet,n=m&&m.id?filesFor('meeting',m.id).length:null,w=mWarn(c,n);$('m_warn').innerHTML=c.status==='Held'?(w.length?'<div class="msg"><b>Gaps an auditor would find:</b><br>'+w.map(esc).join('<br>')+'</div>':'<div class="msg">No gaps found against the checks.</div>'):''}
+async function saveMeet(id){
+  const c=mCur();if(!$('m_date').value)return alert('Enter the date.');
+  const doc={orgId,type:c.type,date:$('m_date').value,status:c.status,myRole:$('m_role').value,standards:c.standards,chair:$('m_chair').value.trim(),attendees:$('m_att').value.trim(),topMgmt:c.topMgmt,inputs:c.inputs,decisions:c.decisions.trim(),actionsText:$('m_act').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.meets).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.meets).add(doc)}
+  log('meeting saved',doc.type+' '+doc.date);closeDlg();await load();go('meet');
+}
+
+/* Top management approval (iso_approvals): objectives and scope are submitted by staff and decided by a director */
+const isApprover=()=>me&&(me.role==='director'||me.role==='owner');
+function aText(subject){
+  if(subject==='objectives')return cache.objectives.slice().sort((a,b)=>(a.standard+a.title).localeCompare(b.standard+b.title)).map(o=>o.standard+': '+o.title+' (owner '+(o.dept||'-')+', due '+(o.due||'-')+')'+(o.kpis||[]).map(k=>'\n   KPI '+k.name+' target '+k.target+(k.unit||'')).join('')).join('\n');
+  if(subject==='context')return (cache.ctx||[]).filter(x=>x.status!=='Closed').slice().sort((a,b)=>(a.kind+a.title).localeCompare(b.kind+b.title)).map(x=>x.kind+': '+x.title+(x.category?' ('+x.category+')':'')+(x.link?' - '+x.link:'')+(x.needs?' - needs: '+x.needs:'')).join('\n');
+  return STANDARDS.map(s=>{const d=cache.scope.find(x=>x.id===sid(s))||{};return s+': '+(d.statement||'(blank)')+'\n   Sites: '+(d.sites||'-')+'. Exclusions: '+(d.exclusions||'none')}).join('\n');
+}
+function aHash(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return String(h)}
+function apprStrip(subject){
+  const label=subject==='objectives'?'Business objectives':subject==='context'?'Context and interested parties':'Scope';
+  const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
+  const cur=aHash(aText(subject));let msg,btn='';
+  if(!last)msg='<span class="pill open">Not yet submitted</span> Top management has not yet agreed the '+label.toLowerCase()+'.';
+  else if(last.hash!==cur)msg='<span class="pill bad">Changed since '+esc(last.status==='Approved'?'approval':'submission')+'</span> The '+label.toLowerCase()+' have been edited after the last '+(last.status==='Approved'?'approval by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn)):'submission')+'. Submit again for agreement.';
+  else if(last.status==='Pending')msg='<span class="pill open">Awaiting top management</span> Submitted by '+esc(last.byName||'')+' on '+esc(fmt(last.createdAt));
+  else if(last.status==='Approved')msg='<span class="pill done">Approved</span> by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn))+(last.comment?' — '+esc(last.comment):'');
+  else msg='<span class="pill bad">Changes requested</span> by '+esc(last.decidedName||'')+': '+esc(last.comment||'');
+  const pending=last&&last.hash===cur&&last.status==='Pending';
+  if(isApprover()&&pending)btn=`<button class="btn" onclick="decideAppr('${last.id}')">Review and decide</button>`;
+  else if(isStaff()&&!pending&&!(last&&last.hash===cur&&last.status==='Approved'))btn=`<button class="btn alt" onclick="submitAppr('${subject}')">Submit for top management agreement</button>`;
+  return `<div class="card"><b>Top management agreement: ${label}</b><div>${msg}</div><p>${btn}</p></div>`;
+}
+async function submitAppr(subject){
+  const t=aText(subject);if(!confirm('Submit the current '+subject+' to top management for agreement?'))return;
+  await db.collection(C.apps).add({orgId,subject,hash:aHash(t),snapshot:t,status:'Pending',by:me.uid,byName:me.name||me.email,createdAt:ts()});
+  log('submitted for approval',subject);await load();go('cert');
+}
+function decideAppr(id){
+  const a=cache.approvals.find(x=>x.id===id);if(!a)return;
+  openDlg(`<h3>Top management agreement: ${esc(a.subject==='objectives'?'business objectives':a.subject==='context'?'context and interested parties':'scope')}</h3><pre style="white-space:pre-wrap;max-height:50vh;overflow:auto;border:1px solid #ccc;padding:8px">${esc(a.snapshot)}</pre>
+  <label>Comment (needed if you ask for changes)</label><textarea id="ap_c"></textarea>
+  <div class="row"><button class="btn" onclick="saveAppr('${id}','Approved')">Agree</button><button class="btn alt" onclick="saveAppr('${id}','Changes requested')">Request changes</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveAppr(id,st){
+  const c=$('ap_c').value.trim();if(st!=='Approved'&&!c)return alert('Say what needs to change.');
+  await db.collection(C.apps).doc(id).update({status:st,comment:c,decidedBy:me.uid,decidedName:me.name||me.email,decidedOn:ts()});
+  log('approval '+st.toLowerCase(),id);closeDlg();await load();go('cert');
+}
+
+/* ---------- Context and interested parties (clauses 4.1 and 4.2) ---------- */
+const CXKIND=['Issue','Interested party'];
+const CXCAT=['Political','Economic','Social','Technological','Legal','Environmental','Market and customers','Organisational and people'];
+const CXPARTY=['Customers','Employees','Self-employed contractors and divers','Directors and owners','Regulators','Insurers','Suppliers and subcontractors','Certification body','Local community','Lenders'];
+function cxOverdue(x){const d=x.reviewedOn||'';const l=new Date();l.setFullYear(l.getFullYear()-1);return !d||d<l.toISOString().slice(0,10)}
+function ctxHtml(){
+  const X=(cache.ctx||[]).slice().sort((a,b)=>(a.kind+a.title).localeCompare(b.kind+b.title)),p=(x,y)=>y?Math.round(100*x/y):0;
+  const act=X.filter(x=>x.status!=='Closed'),rev=act.filter(x=>!cxOverdue(x)).length,link=act.filter(x=>x.kind==='Issue'?(x.link||'').trim():(x.needs||'').trim()).length;
+  return apprStrip('context')+`${isStaff()?'<p><button class="btn" onclick="openCtx()">+ Add issue or interested party</button></p>':''}
+  <div class="card"><b>Where we are</b> <span class="muted">(${act.length} active items)</span>${qBar('reviewed in the last 12 months',p(rev,act.length))}${qBar('with the needed detail recorded (link to risks and objectives, or needs and expectations)',p(link,act.length))}</div>
+  <div class="card"><table><tr><th>Type</th><th>Item</th><th>Category or group</th><th>Standards</th><th>Last reviewed</th><th>Status</th><th></th></tr>
+  ${X.map(x=>`<tr><td>${esc(x.kind)}</td><td>${esc(x.title)}</td><td>${esc(x.category||'')}</td><td>${esc((x.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td ${x.status!=='Closed'&&cxOverdue(x)?'style="color:var(--bad)"':''}>${esc(x.reviewedOn?ukd(x.reviewedOn):'never')}</td><td>${esc(x.status)}</td><td><button class="btn sm alt" onclick="openCtx('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nothing recorded yet.</td></tr>'}</table></div>`;
+}
+function openCtx(id){
+  const x=id?cache.ctx.find(v=>v.id===id):{kind:'Issue',status:'Active',standards:[...STANDARDS]};if(!x)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  openDlg(`<h3>${id?esc(x.title):'Add issue or interested party'}</h3>
+  <div class="row"><div><label>Type</label><select id="x_kind" ${dis} onchange="cxKind()">${CXKIND.map(k=>`<option ${x.kind===k?'selected':''}>${k}</option>`).join('')}</select></div>
+  <div><label>Status</label><select id="x_st" ${dis}><option ${x.status==='Active'?'selected':''}>Active</option><option ${x.status==='Closed'?'selected':''}>Closed</option></select></div>
+  <div><label>Last reviewed</label><input id="x_rev" type="date" value="${esc(x.reviewedOn||new Date().toISOString().slice(0,10))}" ${dis}></div></div>
+  <label>Issue, or interested party</label><input id="x_t" value="${esc(x.title||'')}" ${dis} list="x_dl"><datalist id="x_dl">${CXPARTY.map(k=>`<option>${k}</option>`).join('')}</datalist>
+  <div id="x_iss"><label>Category (PESTLE)</label><select id="x_cat" ${dis}>${CXCAT.map(k=>`<option ${x.category===k?'selected':''}>${k}</option>`).join('')}</select>
+  <label>Why it matters, and where it is dealt with (risk, objective, procedure)</label><textarea id="x_link" ${dis}>${esc(x.link||'')}</textarea></div>
+  <div id="x_par"><label>Their relevant needs and expectations</label><textarea id="x_needs" ${dis}>${esc(x.needs||'')}</textarea>
+  <label>Does any of it become a compliance obligation or requirement we must meet? How is it handled?</label><textarea id="x_obl" ${dis}>${esc(x.obligation||'')}</textarea></div>
+  <p><label>Standards it relates to</label>${STANDARDS.map(s=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="x_std" value="${s}" ${(x.standards||[]).includes(s)?'checked':''} ${dis} style="width:auto"> ${s}</label>`).join('')}</p>
+  <div class="row">${can?`<button class="btn" onclick="saveCtx('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);cxKind();
+}
+function cxKind(){const p=$('x_kind').value==='Interested party';$('x_iss').style.display=p?'none':'';$('x_par').style.display=p?'':'none'}
+async function saveCtx(id){
+  const t=$('x_t').value.trim();if(!t)return alert('Enter the issue or interested party.');
+  const doc={orgId,kind:$('x_kind').value,status:$('x_st').value,reviewedOn:$('x_rev').value,title:t,category:$('x_cat').value,link:$('x_link').value.trim(),needs:$('x_needs').value.trim(),obligation:$('x_obl').value.trim(),standards:[...document.querySelectorAll('.x_std:checked')].map(s=>s.value),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.ctx).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.ctx).add(doc)}
+  log('context saved',t);closeDlg();await load();certTab='ctx';go('cert');
+}
+
+/* ---------- CB view: read-only summary for the certification body, one standard at a time ---------- */
+let cbStd='ISO 9001';
+function cbData(std){
+  const today=new Date().toISOString().slice(0,10),has=x=>!x.standards||!x.standards.length||x.standards.includes(std);
+  const sc=cache.scope.find(x=>x.id===sid(std))||{};
+  const obj=cache.objectives.filter(o=>o.standard===std);
+  const aud=cache.audits.filter(a=>(a.standards||[]).includes(std)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const mr=(cache.meets||[]).filter(m=>m.status==='Held'&&m.type==='Management review'&&(m.standards||[]).includes(std)).sort((a,b)=>b.date.localeCompare(a.date));
+  const F=cache.findings.filter(f=>f.standard===std),openF=F.filter(f=>f.status!=='Closed');
+  const act=cache.actions.filter(a=>F.some(f=>f.id===a.findingId)),lateA=act.filter(a=>a.status!=='Closed'&&a.due&&a.due<today);
+  const lg=cache.legal.filter(l=>(l.standards||[]).includes(std)||!(l.standards||[]).length);
+  const ctx=(cache.ctx||[]).filter(x=>x.status!=='Closed'&&has(x));
+  const sets=(cache.sets||[]).filter(s=>s.items.some(i=>i.std===std));
+  return{sc,obj,aud,mr,F,openF,act,lateA,lg,ctx,sets,today};
+}
+function cbApproval(subject){
+  const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
+  if(!last)return '<span class="pill open">not yet agreed by top management</span>';
+  if(last.hash!==aHash(aText(subject)))return '<span class="pill bad">edited since last agreement</span>';
+  return last.status==='Approved'?'<span class="pill done">agreed by '+esc(last.decidedName||'')+' on '+esc(fmt(last.decidedOn))+'</span>':'<span class="pill open">'+esc(last.status.toLowerCase())+'</span>';
+}
+async function renderCb(){
+  await loadHorizon();
+  const d=cbData(cbStd),p=(x,y)=>y?Math.round(100*x/y):0,lgT=d.lg.filter(l=>l.evaluation!=='Not applicable');
+  const lgE=lgT.filter(l=>l.evaluation&&l.evaluation!=='Not assessed').length,lgOk=lgT.filter(l=>l.evaluation==='Compliant').length;
+  const hz=HZLOG.slice().sort((a,b)=>String(b.reviewedOn).localeCompare(String(a.reviewedOn)));
+  const sec=(t,tab,body)=>`<div class="card"><h3 style="margin-top:0">${t} <button class="btn sm alt" onclick="${tab}">Open evidence</button></h3>${body}</div>`;
+  const qs=qStats(d.sets);
+  $('main').innerHTML=`<p>${STANDARDS.map(s=>`<button class="btn ${cbStd===s?'':'alt'}" onclick="cbStd='${s}';renderCb()">${s}</button> `).join('')}<button class="btn alt" onclick="printCb()">Print summary</button></p>
+  <div class="msg">Read-only summary of the ${esc(cbStd)} management system as at ${esc(ukd(d.today))}. Every section opens the underlying records and files.</div>
+  ${sec('Scope (clause 4.3)',"certTab='scope';go('cert')",`<p>${esc(d.sc.statement||'No scope statement recorded.')}</p><p class="muted">Sites: ${esc(d.sc.sites||'-')} · Exclusions: ${esc(d.sc.exclusions||'none')}</p><p>Scope: ${cbApproval('scope')}</p>`)}
+  ${sec('Context and interested parties (4.1, 4.2)',"certTab='ctx';go('cert')",`<p>${(n=>n+(n===1?' issue':' issues'))(d.ctx.filter(x=>x.kind==='Issue').length)} and ${(n=>n+(n===1?' interested party':' interested parties'))(d.ctx.filter(x=>x.kind!=='Issue').length)} recorded; ${p(d.ctx.filter(x=>!cxOverdue(x)).length,d.ctx.length)}% reviewed in the last 12 months. ${cbApproval('context')}</p>`)}
+  ${sec('Business objectives and KPIs (6.2, 9.1)',"certTab='obj';go('cert')",`<p>Objectives: ${cbApproval('objectives')}</p><table><tr><th>Objective</th><th>Owner</th><th>Status</th><th>KPIs (latest / target)</th></tr>${d.obj.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(o.status)}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);return `<div>${esc(k.name)}: ${st.l?esc(st.l.value)+esc(k.unit||''):'-'} / ${esc(k.target)}${esc(k.unit||'')} (${st.txt})</div>`}).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">None recorded.</td></tr>'}</table>`)}
+  ${sec('Internal audit and certification audits (9.2)',"certTab='audits';go('cert')",`<table><tr><th>Date</th><th>Stage</th><th>Department</th><th>Status</th><th>Decision</th></tr>${d.aud.slice(0,8).map(a=>`<tr><td>${esc(ukd(a.date))}</td><td>${esc(a.stage)}</td><td>${esc(a.dept||'Whole system')}</td><td>${esc(a.status)}</td><td>${esc(a.decision||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No audits recorded.</td></tr>'}</table>`)}
+  ${sec('Audit questions answered (remote and in person)',"go('sets')",`<p>${qs.a} of ${qs.t} applicable questions answered (${qs.ansP}%); ${qs.conP}% conforming; ${qs.evP}% of evidence-expected questions have a file attached.</p>`)}
+  ${cbStd==='ISO 9001'?sec('Customer satisfaction (9.1.2)',"go('sets')",`<p>${svStats().got} of ${svStats().sent} client questionnaires returned; average rating ${svStats().avg||'n/a'} out of 5; ${svStats().hiP}% of ratings are 4 or 5.</p>`):''}
+  ${sec('Management review and meetings (9.3)',"go('meet')",`<p>${d.mr.length?'Last management review '+esc(ukd(d.mr[0].date))+(d.mr[0].topMgmt?' with top management present':'')+'. '+d.mr.length+' held in total.':'<span class="pill bad">No management review recorded.</span>'}</p>`)}
+  ${sec('Legal and other requirements (6.1.3, 9.1.2)',"legalTab='register';go('legal')",`<p>${lgT.length} applicable laws: ${p(lgE,lgT.length)}% evaluated, ${p(lgOk,lgT.length)}% compliant. Latest horizon scan: ${esc(HZ&&HZ.scannedAt?ukd(String(HZ.scannedAt).slice(0,10)):'none')}. ${hz.length} horizon reviews logged${hz[0]?', latest '+esc(ukd(hz[0].reviewedOn))+': '+esc(hz[0].outcome):''}.</p>`)}
+  ${sec('Nonconformities, findings and actions (10.2)',"go('find')",`<p>${d.F.length} findings raised, ${d.openF.length} open (${d.openF.filter(f=>f.type==='Major NC').length} major, ${d.openF.filter(f=>f.type==='Minor NC').length} minor). ${d.act.length} actions, ${d.lateA.length} overdue.</p>`)}`;
+}
+function printCb(){
+  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId;
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(cbStd)} summary</title><style>body{font:12px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}h3{font-size:14px;margin:14px 0 4px;border-bottom:1px solid #000}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:4px;text-align:left;vertical-align:top}button,.msg{display:none}.pill{border:1px solid #000;padding:0 4px;background:none;box-shadow:none;color:#000}.card{border:0;padding:0;margin:0 0 10px;page-break-inside:avoid}.muted{color:#333}a{color:#000}.bar{border:1px solid #000;height:10px;background:#fff;border-radius:0;box-shadow:none}.bar>div{height:100%;background:repeating-linear-gradient(45deg,#000 0 3px,#555 3px 6px)!important;border-radius:0;box-shadow:none}th{background:#eee}tr{page-break-inside:avoid}@page{margin:12mm}</style></head><body><h1>${esc(cbStd)} management system summary</h1><div>${esc(org)} · ${esc(ukd(new Date().toISOString().slice(0,10)))}</div>${$('main').innerHTML.replace(/<button[^>]*>.*?<\/button>/g,'')}<script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
+}
+
+/* ---------- Document scan: read a policy in the browser, find the laws it cites, compare with the register and the horizon scan. Text is never stored. ---------- */
+const scNorm=t=>String(t).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').replace(/\b(the|etc)\b/g,' ').replace(/\s+/g,' ').trim();
+function scLoad(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+u));document.head.appendChild(s)})}
+async function scText(f){
+  const n=f.name.toLowerCase();
+  if(/\.(txt|md|html?|csv)$/.test(n))return (await f.text()).replace(/<[^>]+>/g,' ');
+  if(n.endsWith('.docx')){
+    if(!window.JSZip)await scLoad('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const z=await JSZip.loadAsync(await f.arrayBuffer()),x=await z.file('word/document.xml').async('string');
+    return x.replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+  }
+  if(n.endsWith('.pdf')){
+    if(!window.pdfjsLib){await scLoad('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let out='';
+    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),c=await pg.getTextContent();out+=c.items.map(v=>v.str).join(' ')+'\n'}
+    return out;
+  }
+  throw new Error('Use a .docx, .pdf or .txt file, or paste the text.');
+}
+async function scanDoc(id){
+  const box=$('sc_out'),f=$('sc_file').files[0];let text=($('sc_paste').value||'').trim();
+  box.innerHTML='<span class="muted">Reading…</span>';
+  try{if(!text){if(!f)return box.innerHTML='<span class="muted">Choose a file or paste the text first.</span>';text=await scText(f)}}
+  catch(e){return box.innerHTML='<div class="msg">'+esc(e.message)+' You can paste the text instead.</div>'}
+  await loadHorizon();const lib=await loadLibrary(),T=' '+scNorm(text)+' ';
+  const cited=lib.filter(l=>{const k=scNorm(l.title);return k.length>=12&&T.includes(' '+k+' ')});
+  const regBy={};cache.legal.forEach(l=>{regBy[l.libraryId]=l});
+  const linked=new Set([...document.querySelectorAll('.d_law:checked')].map(x=>x.value));
+  const rows=cited.map(l=>{const r=regBy[l.id];const st=r&&linked.has(r.id)?'linked':r?'unlinked':'noreg';return{l,r,st,flag:hzMatches(l.title).filter(hzOpen),stat:l.status&&l.status!=='Current'?l.status:''}});
+  const notFound=[...linked].map(x=>cache.legal.find(l=>l.id===x)).filter(r=>r&&!cited.some(c=>c.id===r.libraryId));
+  const known=cited.map(c=>scNorm(c.title));
+  const unk=[...new Set((text.match(/[A-Z][A-Za-z()&,' -]{4,90}? (?:Act|Regulations|Order|Rules) (?:19|20)\d\d/g)||[]).map(x=>x.trim()))].filter(x=>{const k=scNorm(x);return !known.some(n=>n.includes(k)||k.includes(n))}).slice(0,15);
+  window._scan=rows;
+  const unl=rows.filter(r=>r.st==='unlinked'),nor=rows.filter(r=>r.st==='noreg'),flg=rows.filter(r=>r.st!=='noreg'&&r.flag.length||r.stat);
+  box.innerHTML=`<div class="msg"><b>${cited.length} laws found in the text.</b> ${rows.filter(r=>r.st==='linked').length} already linked, ${unl.length} not linked, ${nor.length} not in your register.</div>
+  ${flg.length?`<p><b>Check for amendments:</b></p><ul>${flg.map(r=>`<li>${esc(r.l.title)} — ${r.flag.length?esc(r.flag.map(x=>x.name+': '+x.status).join('; ')):''}${r.stat?' library status: '+esc(r.stat):''}</li>`).join('')}</ul>`:'<p>No cited law is flagged by the horizon scan.</p>'}
+  ${unl.length?`<p><b>Cited but not linked:</b> <button class="btn sm" onclick="scLink()">Tick these ${unl.length} in the list above</button></p><ul>${unl.map(r=>`<li>${esc(r.l.title)}</li>`).join('')}</ul>`:''}
+  ${nor.length?`<p><b>In the library but not in your register</b> (add them in Legal, then link):</p><ul>${nor.map(r=>`<li>${esc(r.l.title)}</li>`).join('')}</ul>`:''}
+  ${notFound.length?`<p><b>Linked, but the text does not name them:</b> ${notFound.map(r=>esc(r.title)).join('; ')}. Check the link is right, or the wording may be short-hand.</p>`:''}
+  ${unk.length?`<p><b>Named in the text but not in the library:</b></p><ul>${unk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`;
+  if(id&&isStaff())try{await db.collection(C.docs).doc(id).update({lastScanOn:ts(),lastScanBy:me.name||me.email,lastScanNote:cited.length+' laws found; '+unl.length+' not linked; '+nor.length+' not in register; '+unk.length+' not in library'});log('document scanned',id)}catch(_){}
+}
+function scLink(){(window._scan||[]).filter(r=>r.st==='unlinked').forEach(r=>{const c=document.querySelector('.d_law[value="'+r.r.id+'"]');if(c)c.checked=true});alert('Ticked. Press Save to keep the links.')}
+
+/* ---------- Client questionnaires: emailed link, no login; scores feed customer satisfaction (9.1.2) ---------- */
+const SVQ=[
+ {t:'Overall, how satisfied are you with the service we provided?',k:'rating',d:1},
+ {t:'How satisfied are you with the quality of the work delivered?',k:'rating',d:1},
+ {t:'How satisfied are you with our communication and responsiveness?',k:'rating',d:1},
+ {t:'Did we deliver on time and as agreed?',k:'rating',d:1},
+ {t:'How satisfied are you with the health and safety performance of our people?',k:'rating',d:1},
+ {t:'How satisfied are you with our care for the environment?',k:'rating',d:0},
+ {t:'Would you use us again?',k:'choice',d:1},
+ {t:'What did we do well?',k:'text',d:1},
+ {t:'What could we do better?',k:'text',d:1},
+ {t:'Is there any concern or complaint you would like us to know about?',k:'text',d:1}];
+const svList=()=>cache.surveys||[];
+function svStats(){
+  const A=svList().filter(s=>s.status==='Answered'||s.status==='Reviewed');let sum=0,n=0,hi=0;
+  A.forEach(s=>s.items.forEach(i=>{if(i.type==='rating'&&!isNaN(+i.answer)&&i.answer!==''){sum+=+i.answer;n++;if(+i.answer>=4)hi++}}));
+  const p=(x,y)=>y?Math.round(100*x/y):0;
+  return{sent:svList().length,got:A.length,rate:p(A.length,svList().length),avg:n?(sum/n).toFixed(1):'',hiP:p(hi,n),n};
+}
+function svHtml(){
+  const S=svList().slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)),x=svStats();
+  return `<h3>Client questionnaires</h3>${isStaff()?'<p><button class="btn" onclick="newSurvey()">+ New client questionnaire</button></p>':''}
+  <div class="card"><b>Customer satisfaction: where we are</b> <span class="muted">(${x.got} of ${x.sent} questionnaires returned)</span>${qBar('returned',x.rate)}${qBar('of ratings are 4 or 5 out of 5',x.hiP)}${x.avg?`<div>Average rating <b>${x.avg} / 5</b></div>`:''}</div>
+  <div class="card"><table><tr><th>Ref</th><th>Client</th><th>Project or vessel</th><th>Sent to</th><th>Due</th><th>Status</th><th></th></tr>
+  ${S.map(s=>`<tr><td>${esc(s.ref)}</td><td>${esc(s.clientName||'')}</td><td>${esc([s.project,s.vessel].filter(Boolean).join(' · '))}</td><td>${esc(s.sentTo||'not sent')}</td><td>${esc(ukd(s.due))}</td><td><span class="pill ${s.status==='Sent'?'open':'done'}">${esc(s.status)}</span></td><td><button class="btn sm alt" onclick="openSurvey('${s.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No client questionnaires yet.</td></tr>'}</table></div>`;
+}
+function newSurvey(){
+  openDlg(`<h3>New client questionnaire</h3>
+  <div class="row"><div><label>Client</label><input id="sv_c"></div><div><label>Project or contract</label><input id="sv_p"></div><div><label>Vessel (optional)</label><select id="sv_v">${vesselOptions()}</select></div><div><label>Reply by</label><input id="sv_due" type="date"></div></div>
+  <label>Title shown to the client</label><input id="sv_t" value="Client feedback questionnaire">
+  <label>Questions (untick any you do not want)</label><div style="border:1px solid #ccc;padding:6px">${SVQ.map((q,i)=>`<label style="display:block;font-weight:400"><input type="checkbox" class="sv_q" value="${i}" ${q.d?'checked':''} style="width:auto"> ${esc(q.t)} <span class="muted">(${q.k==='rating'?'rating 1 to 5':q.k==='choice'?'yes, probably, no':'comment'})</span></label>`).join('')}</div>
+  <label>Extra questions of your own (one per line, answered as comments)</label><textarea id="sv_x"></textarea>
+  <p><button class="btn" onclick="saveSurveyDoc()">Create</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveSurveyDoc(){
+  const sel=[...document.querySelectorAll('.sv_q:checked')].map(x=>SVQ[+x.value]),ex=$('sv_x').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!$('sv_c').value.trim())return alert('Enter the client name.');if(!sel.length&&!ex.length)return alert('Choose at least one question.');
+  const items=sel.map(q=>({text:q.t,type:q.k,answer:''})).concat(ex.map(t=>({text:t,type:'text',answer:''}))).map((q,i)=>Object.assign({qid:'s'+(i+1)},q));
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('CS'),title:$('sv_t').value.trim()||'Client feedback questionnaire',clientName:$('sv_c').value.trim(),project:$('sv_p').value.trim(),vessel:$('sv_v').value,due:$('sv_due').value,status:'Sent',items,createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const d=await db.collection('iso_surveys').add(doc);log('client questionnaire created',doc.ref);closeDlg();await load();go('sets');openSurvey(d.id);
+}
+const svLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?c='+id;
+function openSurvey(id){
+  const s=svList().find(x=>x.id===id);if(!s)return;window._sv=s;
+  const rat=s.items.filter(i=>i.type==='rating'&&i.answer!==''&&!isNaN(+i.answer));
+  openDlg(`<h3>${esc(s.ref)} · ${esc(s.clientName||'')}</h3><p class="muted">${esc([s.project,s.vessel].filter(Boolean).join(' · '))} · ${esc(s.status)}${s.respondentName?' · answered by '+esc(s.respondentName)+(s.respondentRole?' ('+esc(s.respondentRole)+')':''):''}</p>
+  ${isStaff()&&s.status==='Sent'?`<div class="card"><b>Send to the client</b><div class="muted">${s.sentTo?'Last sent to '+esc(s.sentTo)+' on '+esc(fmt(s.sentOn)):'Not sent yet.'} No login is needed.</div>
+  <div class="row"><div><label>Email address</label><input id="se_to" value="${esc(s.sentTo||'')}"></div><div><label>Contact name</label><input id="se_nm" value="${esc(s.contactName||'')}"></div></div>
+  <p><button class="btn" onclick="emailSurvey('${id}')">Open email to send</button> <button class="btn alt" onclick="navigator.clipboard?navigator.clipboard.writeText(svLink('${id}')).then(()=>alert('Link copied.')):prompt('Copy this link',svLink('${id}'))">Copy link</button></p></div>`:''}
+  ${s.items.map((it,i)=>`<div class="card" style="margin:6px 0"><b>${esc(it.text)}</b><div>${it.answer===''?'<span class="muted">No answer yet</span>':esc(it.answer)}${it.type==='rating'&&it.answer!==''&&!isNaN(+it.answer)&&+it.answer<=2&&isStaff()?` <button class="btn sm alt" onclick="raiseSurvey(${i})">Raise finding</button>`:''}</div></div>`).join('')}
+  ${rat.length?`<p><b>Average of this response: ${(rat.reduce((a,i)=>a+ +i.answer,0)/rat.length).toFixed(1)} / 5</b></p>`:''}
+  <div class="row">${isStaff()&&s.status==='Answered'?`<button class="btn" onclick="reviewSurvey('${id}')">Mark as reviewed</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function emailSurvey(id){
+  const s=window._sv,to=$('se_to').value.trim(),nm=$('se_nm').value.trim();if(!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address.');
+  const body=(nm?'Dear '+nm+',\n\n':'Hello,\n\n')+'Thank you for working with '+((orgs[orgId]&&orgs[orgId].name)||'us')+(s.project?' on '+s.project:'')+'. We would value a few minutes of your feedback'+(s.due?' by '+ukd(s.due):'')+'.\n\nYou can answer here, no login needed:\n'+svLink(id)+'\n\nThank you,\n'+(me.name||'');
+  await db.collection('iso_surveys').doc(id).update({sentTo:to,contactName:nm,sentOn:ts()});
+  window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Your feedback on our service: '+(s.project||s.clientName||''))+'&body='+encodeURIComponent(body);
+}
+function raiseSurvey(i){const s=window._sv,it=s.items[i];closeDlg();newFinding({id:'',standard:'ISO 9001',clause:'9.1.2',dept:'',vessel:s.vessel||'',ref:s.ref,response:'Client '+(s.clientName||'')+' rated "'+it.text+'" '+it.answer+' out of 5.'})}
+async function reviewSurvey(id){await db.collection('iso_surveys').doc(id).update({status:'Reviewed',reviewedBy:me.uid,reviewedAt:ts()});log('client questionnaire reviewed',id);closeDlg();await load();go('sets')}
+
+
+
+/* ---------- Clause picker (per standard) ---------- */
+function clPicker(pfx,sel,dis){
+  return STANDARDS.map(std=>`<div class="${pfx}_grp" data-std="${std}"><b>${std}</b><div>${(CLMAP[std]||[]).map(c=>`<label style="display:block;font-weight:400"><input type="checkbox" class="${pfx}_c" value="${std}|${c[0]}" ${sel.includes(std+'|'+c[0])?'checked':''} ${dis} style="width:auto"> ${c[0]} ${esc(c[1])}</label>`).join('')}</div></div>`).join('');
+}
+function showCl(pfx,stds){document.querySelectorAll('.'+pfx+'_grp').forEach(g=>{g.style.display=stds.includes(g.dataset.std)?'':'none'})}
+function pickedCl(pfx){return [...document.querySelectorAll('.'+pfx+'_c:checked')].filter(x=>x.closest('.'+pfx+'_grp').style.display!=='none').map(x=>x.value)}
+
+/* ---------- Objectives and KPIs (iso_objectives) and the three-year audit programme (iso_programme) ---------- */
+const OSTAT=['Planned','On track','At risk','Achieved','Dropped'];
+const PTYPE=['Departmental audit','Internal audit (system)','Process audit'];
+/* Monthly hours worked and incidents per department: AFR = injuries counted in AFR x 100,000 / hours, rolling 12 months */
+function hoursStats(){
+  const H=cache.hours||[];if(!H.length)return null;
+  const now=new Date(),cut=new Date(now.getFullYear(),now.getMonth()-11,1).toISOString().slice(0,7),R=H.filter(h=>h.month>=cut);
+  const sum=(a,f)=>a.reduce((t,x)=>t+(+x[f]||0),0),hrs=sum(R,'hours'),last=H.map(h=>h.month).sort().pop();
+  return{hrs,afr:hrs?+(sum(R,'injuries')*100000/hrs).toFixed(1):null,dive:sum(R,'diveIncidents'),nm:sum(H.filter(h=>h.month===last),'nearMisses'),last};
+}
+function openHours(){
+  const m=new Date().toISOString().slice(0,7);
+  openDlg(`<h3>Hours and incidents</h3><p class="muted">One month at a time. AFR is worked out as injuries counted in the AFR multiplied by 100,000, divided by hours, over the last 12 months. Only enter hours you actually have.</p>
+  <div class="row"><div><label>Month</label><input id="hr_m" type="month" value="${m}" onchange="hoursFill()"></div></div>
+  <div style="overflow:auto"><table><tr><th>Department</th><th>Hours worked</th><th>Injuries counted in AFR</th><th>Near misses reported</th><th>Dive incidents</th></tr>
+  ${cache.depts.map((d,i)=>`<tr><td>${esc(d.name)}</td><td><input id="hr_h${i}" type="number" min="0" style="min-width:90px"></td><td><input id="hr_i${i}" type="number" min="0" style="min-width:70px"></td><td><input id="hr_n${i}" type="number" min="0" style="min-width:70px"></td><td><input id="hr_d${i}" type="number" min="0" style="min-width:70px"></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Add departments in Setup first.</td></tr>'}</table></div>
+  <p><button class="btn" onclick="saveHours()">Save month</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);hoursFill();
+}
+const hrId=(m,n)=>orgId+'_'+m+'_'+n.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+function hoursFill(){
+  const m=$('hr_m').value;cache.depts.forEach((d,i)=>{const r=(cache.hours||[]).find(x=>x.id===hrId(m,d.name))||{};
+    $('hr_h'+i).value=r.hours??'';$('hr_i'+i).value=r.injuries??'';$('hr_n'+i).value=r.nearMisses??'';$('hr_d'+i).value=r.diveIncidents??''});
+}
+async function saveHours(){
+  const m=$('hr_m').value;if(!m)return alert('Choose the month.');let n=0;
+  for(let i=0;i<cache.depts.length;i++){
+    const v=k=>$(k+i).value,any=['hr_h','hr_i','hr_n','hr_d'].some(k=>v(k)!=='');if(!any)continue;
+    await db.collection(C.hours).doc(hrId(m,cache.depts[i].name)).set({orgId,month:m,dept:cache.depts[i].name,hours:+v('hr_h')||0,injuries:+v('hr_i')||0,nearMisses:+v('hr_n')||0,diveIncidents:+v('hr_d')||0,updatedBy:me.uid,updatedAt:ts()});n++}
+  if(!n)return alert('Type at least one figure.');
+  log('hours and incidents saved',m+' ('+n+' departments)');closeDlg();await load();certTab='obj';go('cert');
+}
+/* KPIs fed by the system itself: the client questionnaire score is read live from the returned questionnaires */
+function autoRead(k){
+  if(k.auto==='survey'||k.name==='Client questionnaire average score'){const x=svStats();if(x.avg)return{date:new Date().toISOString().slice(0,10),value:+x.avg,auto:true}}
+  const h=hoursStats(),t=new Date().toISOString().slice(0,10);
+  if(h){
+    if(k.name==='Accident frequency rate (AFR)'&&h.afr!=null)return{date:t,value:h.afr,auto:true};
+    if(k.name==='Dive incidents')return{date:t,value:h.dive,auto:true};
+    if(k.name==='Near misses reported per month')return{date:h.last+'-01',value:h.nm,auto:true};
+  }
+  return null;
+}
+function kpiState(k){
+  const r=(k.readings||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));const l=autoRead(k)||r[r.length-1];
+  if(!l||k.target===''||k.target==null||isNaN(+k.target))return {l,txt:l?'No target':'No readings',cls:''};
+  const ok=k.dir==='max'?+l.value<=+k.target:+l.value>=+k.target;return {l,txt:ok?'On target':'Off target',cls:ok?'done':'open'};
+}
+/* Draft objectives built from the certified scope: one per standard's purpose, each with how it is achieved and evidenced. Targets: zero harm, zero spills, 100% delivered, client score 4 out of 5. */
+const DRAFTOBJ=[
+ {standard:'ISO 9001',title:'Our people, equipment and vessels turn up fit and ready, and do the job the contract says',plan:'How: contract review before work is accepted; lessons-learned review when a job ends; client questionnaire after each project and at the six-monthly client reviews; any score of 1 or 2 raised as a finding.\nEvidence: contract review records, client questionnaires (ISOhub), complaints log, findings.\nOwner to be agreed with top management.',kpis:[{name:'Client questionnaire average score',unit:'/5',target:'4',dir:'min',auto:'survey'},{name:'Jobs finished with no rework or complaint',unit:'%',target:'100',dir:'min'}]},
+ {standard:'ISO 14001',title:'No spills or discharges, and no breach of environmental law, on any vessel or job, including dive operations',plan:'How: fuel, oil and waste controls on each vessel; spill drills in the schedule; legal register applied to each country worked in and kept current by the horizon scan; carbon reduction plan actions.\nEvidence: drill records, bunkering and waste records, legal register and horizon review log, carbon workbook.\nOwner to be agreed with top management.',kpis:[{name:'Environmental incidents (spills, discharges, notices)',unit:'',target:'0',dir:'max'},{name:'CO2e reduction year on year',unit:'%',target:'5',dir:'min'}]},
+ {standard:'ISO 45001',title:'Everyone working for us, employed or self-employed, goes home unhurt: dive operations are the highest-risk work',plan:'How: risk assessment for each job; competent and in-date crew and divers; near misses reported on the daily progress report; monthly H&S 33 returns from every department; incidents investigated to closure.\nEvidence: AFR record, incident register, near miss reports, competence records, H&S 33 returns.\nOwner to be agreed with top management.',kpis:[{name:'Accident frequency rate (AFR)',unit:'per 100,000 hours',target:'4.2',dir:'max'},{name:'Near misses reported per month',unit:'',target:'1',dir:'min'},{name:'Dive incidents',unit:'',target:'0',dir:'max'}]}];
+async function loadDraftObj(){
+  const have=cache.objectives.map(o=>o.title),add=DRAFTOBJ.filter(o=>!have.includes(o.title));
+  if(!add.length)return alert('The three draft objectives are already in the list.');
+  if(!confirm('Add '+add.length+' draft objectives? You can edit each one, add owners and targets, then send them to top management to agree.'))return;
+  for(const o of add)await db.collection(C.objectives).add(Object.assign({orgId,dept:'',due:'',status:'Planned',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()},o,{kpis:o.kpis.map(k=>Object.assign({readings:[]},k))}));
+  log('draft objectives loaded',String(add.length));await load();certTab='obj';go('cert');
+}
+/* One screen to enter this period's KPI readings for every objective */
+function openReadings(){
+  const rows=[];cache.objectives.forEach(o=>(o.kpis||[]).forEach((k,i)=>{const st=kpiState(k);rows.push(`<tr><td>${esc(o.standard)}</td><td>${esc(k.name)}</td><td>${st.l?esc(st.l.value)+esc(k.unit||'')+' <span class="muted">('+esc(ukd(st.l.date))+')</span>':'<span class="muted">none</span>'}</td><td>${k.target!==''&&k.target!=null?(k.dir==='max'?'at most ':'at least ')+esc(k.target)+esc(k.unit||''):'<span class="muted">no target</span>'}</td><td>${autoRead(k)?'<span class="muted">automatic</span>':`<input class="rd_v" data-o="${o.id}" data-i="${i}" type="number" step="any" style="min-width:80px">`}</td></tr>`)}));
+  openDlg(`<h3>Enter readings</h3><p class="muted">Type this period's figure against each KPI. Leave a box empty to skip it.</p>
+  <div class="row"><div><label>Reading date</label><input id="rd_d" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
+  <div style="overflow:auto"><table><tr><th>Standard</th><th>KPI</th><th>Latest</th><th>Target</th><th>New reading</th></tr>${rows.join('')||'<tr><td colspan="5" class="muted">No objectives with KPIs yet.</td></tr>'}</table></div>
+  <p><button class="btn" onclick="saveReadings()">Save readings</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveReadings(){
+  const d=$('rd_d').value||new Date().toISOString().slice(0,10),by={};let n=0;
+  document.querySelectorAll('.rd_v').forEach(el=>{if(el.value==='')return;const o=cache.objectives.find(x=>x.id===el.dataset.o);if(!o)return;
+    const ks=by[o.id]||(by[o.id]=JSON.parse(JSON.stringify(o.kpis||[])));const k=ks[+el.dataset.i];k.readings=(k.readings||[]).filter(r=>r.date!==d);k.readings.push({date:d,value:+el.value,by:me.uid});n++});
+  if(!n)return alert('Type at least one reading.');
+  for(const id in by)await db.collection(C.objectives).doc(id).update({kpis:by[id],updatedBy:me.uid,updatedAt:ts()});
+  log('KPI readings entered',n+' on '+d);closeDlg();await load();certTab='obj';go('cert');
+}
+function objHtml(){
+  const O=cache.objectives.slice().sort((a,b)=>(a.standard||'').localeCompare(b.standard||''));
+  return apprStrip('objectives')+`${isStaff()?'<p><button class="btn" onclick="openObj()">+ New objective</button> <button class="btn alt" onclick="loadDraftObj()">Load the 3 draft objectives</button> <button class="btn alt" onclick="openReadings()">Enter readings</button> <button class="btn alt" onclick="openHours()">Hours and incidents</button></p>':''}
+  <div class="card"><table><tr><th>Standard</th><th>Objective</th><th>Owner</th><th>Due</th><th style="min-width:240px">KPIs (latest vs target)</th><th>Status</th><th></th></tr>
+  ${O.map(o=>`<tr><td>${esc(o.standard)}</td><td>${esc(o.title)}</td><td>${esc(o.dept||'')}</td><td>${esc(ukd(o.due))}</td><td>${(o.kpis||[]).map(k=>{const st=kpiState(k);const u=k.unit?(k.unit==='%'?'%':' '+k.unit):'';return `<div style="margin-bottom:8px">${esc(k.name)}<br><b>${st.l?esc(st.l.value)+esc(u):'-'}</b> / ${esc(k.target)}${esc(u)} <span class="pill ${st.cls}">${st.txt}</span></div>`}).join('')||'<span class="muted">None</span>'}</td><td style="white-space:nowrap">${esc(o.status)}</td><td><button class="btn sm alt" onclick="openObj('${o.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No objectives yet. Objectives must be measurable, monitored and planned (clause 6.2).</td></tr>'}</table></div>`;
+}
+function openObj(id){
+  const o=id?cache.objectives.find(x=>x.id===id):{standard:'ISO 9001',status:'Planned',kpis:[]};if(!o)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  const kr=(o.kpis||[]).concat(can?[{},{}]:[]).map((k,i)=>`<tr><td><input id="k_n${i}" value="${esc(k.name||'')}" ${dis}></td><td><input id="k_u${i}" value="${esc(k.unit||'')}" ${dis} style="min-width:50px"></td><td><input id="k_t${i}" value="${esc(k.target??'')}" ${dis} style="min-width:60px"></td><td><select id="k_d${i}" ${dis}><option value="min" ${k.dir!=='max'?'selected':''}>at least</option><option value="max" ${k.dir==='max'?'selected':''}>at most</option></select></td><td>${(k.readings||[]).slice(-3).map(r=>esc(ukd(r.date))+': '+esc(r.value)).join('<br>')}</td><td><input id="k_v${i}" type="number" step="any" placeholder="new reading" ${dis} style="min-width:90px"></td></tr>`).join('');
+  window._obj=o;
+  openDlg(`<h3>${id?'Objective':'New objective'}</h3>
+  <div class="row"><div><label>Standard</label><select id="o_std" ${dis}>${STANDARDS.map(x=>`<option ${o.standard===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Owner department</label><select id="o_dept" ${dis}><option value=""></option>${cache.depts.map(d=>`<option ${o.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Due</label><input id="o_due" type="date" value="${esc(o.due||'')}" ${dis}></div>
+  <div><label>Status</label><select id="o_st" ${dis}>${OSTAT.map(x=>`<option ${o.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label>Objective</label><input id="o_t" value="${esc(o.title||'')}" ${dis}>
+  <label>What will be done, resources, who is responsible, how results are evaluated</label><textarea id="o_plan" ${dis}>${esc(o.plan||'')}</textarea>
+  <label>KPIs (add readings over time)</label><div style="overflow:auto"><table><tr><th>KPI</th><th>Unit</th><th>Target</th><th>Direction</th><th>Recent readings</th><th>Add reading</th></tr>${kr}</table></div>
+  <div class="row">${can?`<button class="btn" onclick="saveObj('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveObj(id){
+  const o=window._obj||{},today=new Date().toISOString().slice(0,10),kpis=[];
+  for(let i=0;$('k_n'+i);i++){const n=$('k_n'+i).value.trim();if(!n)continue;
+    const old=(o.kpis||[])[i]||{},rd=(old.readings||[]).slice(),v=$('k_v'+i).value;if(v!=='')rd.push({date:today,value:+v,by:me.uid});
+    kpis.push({name:n,unit:$('k_u'+i).value.trim(),target:$('k_t'+i).value.trim(),dir:$('k_d'+i).value,readings:rd})}
+  if(!$('o_t').value.trim())return alert('Enter the objective.');
+  const doc={orgId,standard:$('o_std').value,dept:$('o_dept').value,due:$('o_due').value,status:$('o_st').value,title:$('o_t').value.trim(),plan:$('o_plan').value.trim(),kpis,updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.objectives).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.objectives).add(doc)}
+  log('objective saved',doc.title);closeDlg();await load();certTab='obj';go('cert');
+}
+/* Audit programme: cycle start date (doc {orgId}_cycle, kind 'cycle') and items per year 1-3 */
+let progYear=1;
+const cyc=()=>cache.programme.find(x=>x.kind==='cycle')||{};
+const items=()=>cache.programme.filter(x=>x.kind!=='cycle');
+function yearLabel(y){const c=cyc().start;if(!c)return 'Year '+y;const d=new Date(c);const a=new Date(d);a.setFullYear(d.getFullYear()+y-1);const b=new Date(d);b.setFullYear(d.getFullYear()+y);b.setDate(b.getDate()-1);return `Year ${y} (${ukd(a.toISOString().slice(0,10))} to ${ukd(b.toISOString().slice(0,10))})`}
+function itemState(it){const a=it.auditId&&cache.audits.find(x=>x.id===it.auditId);if(!a)return {t:'Planned',c:'open'};return a.status==='Closed'||a.status==='Reported'?{t:'Completed',c:'done'}:{t:'Audit raised',c:'open'}}
+function progHtml(){
+  const can=isStaff(),all=items(),yr=all.filter(x=>x.year===progYear).sort((a,b)=>(a.planned||'').localeCompare(b.planned||''));
+  const cov=cache.depts.map(d=>`<tr><td>${esc(d.name)}</td>${[1,2,3].map(y=>{const n=all.filter(x=>x.dept===d.name&&x.year===y).length;return `<td>${n||'<span class="muted">-</span>'}</td>`}).join('')}<td>${all.some(x=>x.dept===d.name)?'':'<span class="pill open">Not yet planned</span>'}</td></tr>`).join('');
+  return `<div class="card"><div class="row"><div><label>Certification cycle start (date of certificate issue)</label><input id="cy_s" type="date" value="${esc(cyc().start||'')}" ${can?'':'disabled'}></div>${can?`<div><button class="btn sm" onclick="saveCycle()">Save cycle start</button></div>`:''}</div>
+  <p>${[1,2,3].map(y=>`<button class="btn ${progYear===y?'':'alt'} sm" onclick="progYear=${y};renderCert()">Year ${y}</button> `).join('')}</p><h3 style="margin-top:0">${esc(yearLabel(progYear))}</h3>
+  ${can?'<p><button class="btn" onclick="openProg()">+ Add to programme</button> <button class="btn alt" onclick="autoProg()">Auto-create all three years</button></p>':''}
+  <table><tr><th>Planned</th><th>Type</th><th>Department</th><th>Standards</th><th>Auditor</th><th>Status</th><th></th></tr>
+  ${yr.map(it=>{const st=itemState(it);return `<tr><td>${esc(it.planned||'')}</td><td>${esc(it.type)}${it.topic?': '+esc(it.topic):''}<div class="muted">${briefFor(it.topic).who==='you'?'You only':'Goes to departments'}</div></td><td>${esc(it.dept||'Whole system')}</td><td>${esc((it.standards||[]).join(', '))}</td><td>${esc(it.auditor||'')}</td><td><span class="pill ${st.c}">${st.t}</span></td><td>${it.auditId?`<button class="btn sm alt" onclick="openAudit('${it.auditId}')">Open audit</button>`:can?`<button class="btn sm" onclick="raiseAudit('${it.id}')">Raise audit</button>`:''} ${can?`<button class="btn sm alt" onclick="openProg('${it.id}')">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Nothing planned for this year.</td></tr>'}</table></div>
+  <div class="card"><h3 style="margin-top:0">Coverage across the cycle (audits planned per department)</h3><table><tr><th>Department</th><th>Year 1</th><th>Year 2</th><th>Year 3</th><th></th></tr>${cov||'<tr><td colspan="5" class="muted">Add departments in Setup.</td></tr>'}</table></div>`;
+}
+async function saveCycle(){const v=$('cy_s').value;if(!v)return alert('Choose a date.');
+  await db.collection(C.programme).doc(orgId+'_cycle').set({orgId,kind:'cycle',start:v,updatedBy:me.uid,updatedAt:ts()},{merge:true});log('audit cycle start set',v);await load();certTab='prog';go('cert')}
+function openProg(id){
+  const it=id?cache.programme.find(x=>x.id===id):{year:progYear,type:PTYPE[0],standards:[]};if(!it)return;
+  openDlg(`<h3>${id?'Programme item':'Add to programme'}</h3>
+  <div class="row"><div><label>Year</label><select id="p_y">${[1,2,3].map(y=>`<option value="${y}" ${it.year===y?'selected':''}>${esc(yearLabel(y))}</option>`).join('')}</select></div><div><label>Planned month</label><input id="p_m" type="month" value="${esc(it.planned||'')}"></div></div>
+  <div class="row"><div><label>Type</label><select id="p_t">${PTYPE.map(x=>`<option ${it.type===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Department</label><select id="p_d"><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${it.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
+  <p><label>Standards</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="p_s" value="${x}" ${(it.standards||[]).includes(x)?'checked':''} style="width:auto" onchange="showCl('pc',[...document.querySelectorAll('.p_s:checked')].map(x=>x.value))"> ${x}</label>`).join('')}</p>
+  <label>Clauses to cover (leave empty to decide when the audit is raised)</label><div id="pc_box" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('pc',it.clauses||[],'')}</div>
+  <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div><div><label>Process or topic (process audits)</label><input id="p_p" value="${esc(it.topic||'')}"></div></div>
+  <label>Criteria and focus (processes, risk, results of previous audits)</label><textarea id="p_f">${esc(it.focus||'')}</textarea>
+  <div class="row"><button class="btn" onclick="saveProg('${id||''}')">Save</button>${id?`<button class="btn alt" onclick="delProg('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+  showCl('pc',it.standards||[]);
+}
+async function saveProg(id){
+  const standards=[...document.querySelectorAll('.p_s:checked')].map(x=>x.value);if(!standards.length)return alert('Choose at least one standard.');
+  const doc={orgId,year:+$('p_y').value,planned:$('p_m').value,type:$('p_t').value,dept:$('p_d').value,standards,auditor:$('p_a').value.trim(),topic:$('p_p').value.trim(),clauses:pickedCl('pc'),focus:$('p_f').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.programme).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.programme).add(doc)}
+  progYear=doc.year;log('programme item saved',doc.dept||'whole system');closeDlg();await load();certTab='prog';go('cert');
+}
+async function autoProg(){
+  const c=cyc().start;if(!c)return alert('Set and save the cycle start date first.');
+  const all=items(),st=new Date(c),batch=db.batch();let n=0;
+  /* calendar month M (1-12) falling in cycle year y: first such month after the cycle start, plus y-1 years */
+  const calM=(y,M)=>{let d=new Date(st.getFullYear(),M-1,1);if(d<=st)d=new Date(st.getFullYear()+1,M-1,1);return new Date(d.getFullYear()+y-1,M-1,1)};
+  const FIXM=n=>/head office|office/i.test(n)?1:/dive/i.test(n)?2:/vessel|marine/i.test(n)?4:0; /* office Jan, dive Feb, vessels (marine) Apr */
+  [1,2,3].forEach(y=>cache.depts.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach((d,i)=>{
+    if(all.some(x=>x.dept===d.name&&x.year===y))return;
+    const m=FIXM(d.name)?calM(y,FIXM(d.name)):new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+  const S9='ISO 9001',S14='ISO 14001',S45='ISO 45001';
+  const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',10],['Competence and training','Competence, training and records across all departments (clause 7.2)',12],
+   ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',11,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
+   ['Environmental aspects and impacts','Aspects identified, significant aspects known and controlled (14001 clause 6.1.2)',3,[S14],[S14+'|6.1.2',S14+'|8.1']],
+   ['Hazard identification and risk assessment','Hazards identified and risks assessed, including non-routine work (45001 clause 6.1.2)',5,[S45],[S45+'|6.1.2.1',S45+'|6.1.2.2',S45+'|8.1.2']],
+   ['Emergency preparedness and drills','Emergency arrangements and drills, especially on the vessels (14001 and 45001 clause 8.2)',6,[S14,S45],[S14+'|8.2',S45+'|8.2']],
+   ['Incident investigation and corrective actions','Incidents investigated and corrective actions closed (45001 clause 10.2)',7,[S45],[S45+'|10.2']],
+   ['Worker consultation and participation','Consultation and involvement of workers (45001 clause 5.4)',8,[S45],[S45+'|5.4']],
+   ['Roles and responsibilities','Roles, responsibilities and authorities defined, current and matching practice (clause 5.3, all three standards)',9,STANDARDS.slice(),[S9+'|5.3',S14+'|5.3',S45+'|5.3']]];
+  [1,2,3].forEach(y=>PROC.forEach(pr=>{
+    if(all.some(x=>x.topic===pr[0]&&x.year===y))return;
+    const m=calM(y,pr[2]);
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:'Process audit',topic:pr[0],dept:'',standards:pr[3]||STANDARDS.slice(),clauses:pr[4]||[],auditor:'',focus:pr[1],auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+  /* higher-risk areas (dive and vessels) get a second visit part-way through each year */
+  [1,2,3].forEach(y=>cache.depts.filter(d=>/dive|vessel/i.test(d.name)).forEach(d=>{
+    if(all.some(x=>x.dept===d.name&&x.year===y&&x.second))return;
+    const m=calM(y,/dive/i.test(d.name)?9:11);
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+  if(!n)return alert('Everything is already planned in each year.');
+  if(!confirm('Create '+n+' audits: each department once a year, plus nine process audits each year (roles and responsibilities, purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Head Office is planned for January, Dive for February and Vessels for April; the rest are spread through the other months. Existing items are left alone and you can edit each one afterwards.'))return;
+  await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
+}
+async function delProg(id){if(!confirm('Remove this item from the programme?'))return;await db.collection(C.programme).doc(id).delete();log('programme item removed',id);closeDlg();await load();certTab='prog';go('cert')}
+async function raiseAudit(pid){
+  const it=cache.programme.find(x=>x.id===pid);if(!it)return;
+  const date=it.planned?it.planned+'-01':new Date().toISOString().slice(0,10);
+  const ref=await db.collection(C.audits).add({orgId,stage:'Internal audit',date,status:'Planned',standards:it.standards||[],dept:it.dept||'',clauses:it.clauses||[],lead:it.auditor||'',team:'',objectives:it.focus||'',ready:{},outcome:'',decision:'Pending',programmeId:pid,topic:it.topic||'',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  await db.collection(C.programme).doc(pid).update({auditId:ref.id});
+  log('audit raised from programme',it.dept||'whole system');await load();certTab='audits';go('cert');openAudit(ref.id);
+}
+
+/* ---------- External providers (iso_providers): suppliers, subcontractors, self-employed, chartered-in and hired equipment (clause 8.4) ---------- */
+const PKIND=['Supplier','Subcontractor','Self-employed contractor','Chartered-in vessel or hired equipment','Inspection, test or calibration body','Other'];
+const PSTAT=['Proposed','Approved','Conditional','Suspended','Removed'];
+const PCRIT=['High','Medium','Low'];
+let pvf='';
+function renderProv(){
+  const today=new Date().toISOString().slice(0,10),P=cache.providers.filter(x=>!pvf||x.status===pvf).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const due=cache.providers.filter(x=>x.status!=='Removed'&&x.reviewDue&&x.reviewDue<today).length;
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openProv()">+ Add external provider</button></p>':''}
+  <div class="card"><div class="row"><div style="max-width:300px"><label>Status</label><select onchange="pvf=this.value;renderProv()"><option value="">All (${cache.providers.length})</option>${PSTAT.map(x=>`<option ${pvf===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  ${due?`<div class="msg">${due} provider review${due>1?'s are':' is'} overdue.</div>`:''}
+  <table><tr><th>Provider</th><th>Type</th><th>Supplies</th><th>Department</th><th>Criticality</th><th>Status</th><th>Review due</th><th></th></tr>
+  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td><button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
+}
+function openProv(id){
+  const x=id?cache.providers.find(v=>v.id===id):{kind:PKIND[0],status:'Proposed',crit:'Medium'};if(!x)return;
+  const can=isStaff(),dis=can?'':'disabled';
+  openDlg(`<h3>${id?esc(x.name):'Add external provider'}</h3>
+  <div class="row"><div><label>Name</label><input id="v_n" value="${esc(x.name||'')}" ${dis}></div><div><label>Type</label><select id="v_k" ${dis}>${PKIND.map(k=>`<option ${x.kind===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <label>What they provide (processes, products or services)</label><input id="v_s" value="${esc(x.supplies||'')}" ${dis}>
+  <div class="row"><div><label>Department using them</label><select id="v_d" ${dis}><option value=""></option>${cache.depts.map(d=>`<option ${x.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Criticality to the service</label><select id="v_c" ${dis}>${PCRIT.map(k=>`<option ${x.crit===k?'selected':''}>${k}</option>`).join('')}</select></div>
+  <div><label>Status</label><select id="v_st" ${dis}>${PSTAT.map(k=>`<option ${x.status===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label>Approved on</label><input id="v_a" type="date" value="${esc(x.approvedOn||'')}" ${dis}></div><div><label>Next review due</label><input id="v_r" type="date" value="${esc(x.reviewDue||'')}" ${dis}></div><div><label>Contact</label><input id="v_ct" value="${esc(x.contact||'')}" ${dis}></div></div>
+  <label>Evaluation: criteria used and result (competence, certification, insurance, performance)</label><textarea id="v_e" ${dis}>${esc(x.evaluation||'')}</textarea>
+  <label>Certificates and insurance held, with expiry dates</label><textarea id="v_ce" ${dis}>${esc(x.certs||'')}</textarea>
+  <label>Information communicated to them (requirements, controls, verification)</label><textarea id="v_i" ${dis}>${esc(x.requirements||'')}</textarea>
+  <p><label>Evidence (certificates, insurance, evaluations, performance records)</label><span id="fl">${id?fileLinks('provider',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('provider','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveProv('${id||''}')">Save</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveProv(id){
+  if(!$('v_n').value.trim())return alert('Enter the provider name.');
+  const doc={orgId,name:$('v_n').value.trim(),kind:$('v_k').value,supplies:$('v_s').value.trim(),dept:$('v_d').value,crit:$('v_c').value,status:$('v_st').value,approvedOn:$('v_a').value,reviewDue:$('v_r').value,contact:$('v_ct').value.trim(),evaluation:$('v_e').value.trim(),certs:$('v_ce').value.trim(),requirements:$('v_i').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.providers).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.providers).add(doc)}
+  log('provider saved',doc.name);closeDlg();await load();go('prov');
+}
+
+/* ---------- Audit plan and audit report (black and white, print or save as PDF) ---------- */
+function printAudit(id,kind){
+  const a=cache.audits.find(x=>x.id===id);if(!a)return;
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId,refn='AUD-'+String(a.date||'').replace(/-/g,'')+'-'+id.slice(0,4).toUpperCase();
+  const cl=a.clauses||[];
+  const clHtml=(a.standards||[]).map(std=>{const rows=cl.filter(x=>x.startsWith(std+'|')).map(x=>{const n=x.split('|')[1],c=(CLMAP[std]||[]).find(y=>y[0]===n);return `<tr><td style="width:70px">${esc(n)}</td><td>${esc(c?c[1]:'')}</td></tr>`}).join('');
+    return `<h3>${esc(std)}</h3><table>${rows||'<tr><td class="m">Whole standard, no clause selection recorded.</td></tr>'}</table>`}).join('');
+  const F=cache.findings.filter(f=>f.auditId===id);
+  const cnt=t=>F.filter(f=>f.type===t).length;
+  const meta=[['Audit type',a.stage],['Date',ukd(a.date)],['Department',a.dept||'Whole system'],['Standards',(a.standards||[]).join(', ')],['Lead auditor',a.lead||''],['Team and observers',a.team||'']].map(r=>`<tr><th style="width:170px">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+  const body=kind==='plan'?`
+    <h2>1. Objectives, criteria and scope</h2><p>${esc(a.objectives||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
+    <h2>2. Clauses to be covered</h2>${clHtml}
+    <h2>3. Timetable</h2><table class="g"><tr><th style="width:90px">Time</th><th>Activity or process</th><th style="width:90px">Clause</th><th style="width:150px">Auditee</th></tr>${'<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>'.repeat(8)}</table>
+    <h2>4. Notes for auditees</h2><p>Please make available the people, records and areas relevant to the processes above. Findings will be raised as nonconformities or opportunities for improvement and recorded in ISOhub.</p>`
+  :`
+    <h2>1. Objectives, criteria and scope</h2><p>${esc(a.objectives||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
+    <h2>2. Clauses covered</h2>${clHtml}
+    <h2>3. Summary of findings</h2><p>Major nonconformities: <b>${cnt('Major NC')}</b> &nbsp; Minor nonconformities: <b>${cnt('Minor NC')}</b> &nbsp; Opportunities for improvement: <b>${cnt('OFI')}</b></p>
+    <table class="g"><tr><th style="width:120px">Ref</th><th style="width:70px">Type</th><th style="width:100px">Clause</th><th>Description</th><th style="width:70px">Status</th></tr>${F.map(f=>`<tr><td>${esc(f.ref)}</td><td>${esc(f.type)}</td><td>${esc((f.standard||'').replace('ISO ',''))} ${esc(f.clause||'')}</td><td>${esc(f.description)}</td><td>${esc(f.status)}</td></tr>`).join('')||'<tr><td colspan="5" class="m">No findings are linked to this audit.</td></tr>'}</table>
+    <h2>4. Outcome and conclusions</h2><p>${esc(a.outcome||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
+    ${a.stage==='Stage 2'||a.stage==='Recertification'?`<p><b>Certification decision:</b> ${esc(a.decision||'Pending')}</p>`:''}`;
+  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(refn)} ${kind==='plan'?'Audit Plan':'Audit Report'}</title><style>
+  body{font:12px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0}h2{font-size:14px;border-bottom:1px solid #000;margin:18px 0 6px;padding-bottom:2px}h3{font-size:12px;margin:10px 0 4px}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:5px 7px;text-align:left;vertical-align:top}th{background:#fff;font-weight:700}.g th{background:#eee}.m{color:#444}
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}.sg{margin-top:34px;display:flex;gap:40px}.sg div{flex:1;border-top:1px solid #000;padding-top:4px}
+  @media print{body{margin:12mm}}</style></head><body>
+  <div class="hd"><div><h1>${kind==='plan'?'Audit Plan':'Audit Report'}</h1><div>${esc(org)}</div></div><div style="text-align:right">Ref: ${esc(refn)}<br>Status: ${esc(a.status)}</div></div>
+  <table>${meta}</table>${body}
+  <div class="sg"><div>Lead auditor: ${esc(a.lead||'')}<br>Signed:<br><br>Date:</div></div>
+  <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
+}
+
+/* ---------- Horizon scan feed (iso_horizon/latest, written weekly by scripts/iso-horizon-sync.mjs) ---------- */
+const HZSTAT=['Action required','Update available','Monitor','Current','Superseded','Not checked'];
+const hzNorm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+function hzMatches(title){
+  if(!HZ)return[];const n=hzNorm(title);if(!n)return[];
+  return (HZ.items||[]).filter(i=>{const m=hzNorm(i.name);return m&&(n.includes(m)||m.includes(n))});
+}
+function hzOpen(i){const a=HZACK[hzNorm(i.name)];return (i.status==='Action required'||i.status==='Update available')&&!(a&&a.scanned===HZ.scannedAt)}
+function hzFlag(title){
+  const m=hzMatches(title).filter(hzOpen);
+  return m.length?` <span class="pill bad" title="${esc(m.map(x=>x.name+': '+x.status).join('; '))}">update flagged</span>`:'';
+}
+async function loadHorizon(){
+  if(HZ)return;
+  try{const d=await db.collection(C.horizon).doc('latest').get();HZ=d.exists?d.data():{items:[],discoveries:[],scannedAt:'',summary:'No scan has been synced yet.'}}
+  catch(e){HZ={items:[],discoveries:[],scannedAt:'',summary:'Could not read the horizon feed ('+(e.code||e.message)+').'}}
+  try{const a=await db.collection(C.hzack).doc(orgId).get();HZACK=a.exists?(a.data().items||{}):{}}catch(_){HZACK={}}
+  try{const l=await db.collection(C.hzlog).where('orgId','==',orgId).get();HZLOG=l.docs.map(d=>Object.assign({id:d.id},d.data()))}catch(_){HZLOG=[]}
+}
+async function renderHorizon(){
+  await loadHorizon();
+  const items=(HZ.items||[]).filter(i=>!hzf||i.status===hzf).slice().sort((a,b)=>HZSTAT.indexOf(a.status)-HZSTAT.indexOf(b.status)||a.name.localeCompare(b.name));
+  const disc=HZ.discoveries||[];
+  const age=HZ.scannedAt?Math.floor((Date.now()-new Date(HZ.scannedAt))/864e5):null;
+  const cnt=s=>(HZ.items||[]).filter(i=>i.status===s).length;
+  $('main').innerHTML=`<div class="card"><b>Horizon scan</b> <span class="muted">${HZ.scannedAt?'scanned '+esc(fmt(HZ.scannedAt))+(age>21?' — <b style="color:var(--bad)">over 21 days old, the weekly scan may have stopped</b>':''):''}</span>
+  <div class="muted">${esc(HZ.summary||'')}</div>
+  <div class="row" style="margin-top:8px"><div style="max-width:300px"><label>Show</label><select onchange="hzf=this.value;renderHorizon()"><option value="">All (${(HZ.items||[]).length})</option>${HZSTAT.filter(s=>cnt(s)).map(s=>`<option ${hzf===s?'selected':''} value="${s}">${s} (${cnt(s)})</option>`).join('')}</select></div></div></div>
+  <div class="card"><table><tr><th>Item</th><th>Status</th><th>What changed</th><th>Your register</th><th></th></tr>
+  ${items.map(i=>{const k=hzNorm(i.name),a=HZACK[k],m=(cache.legal||[]).filter(l=>{const t=hzNorm(l.title);return t&&k&&(t.includes(k)||k.includes(t))}),open=hzOpen(i);
+   return `<tr><td><b>${esc(i.name)}</b><div class="muted">${esc(i.group||'')}</div></td>
+   <td><span class="pill ${i.status==='Action required'?'bad':i.status==='Update available'?'open':i.status==='Current'?'done':''}">${esc(i.status)}</span></td>
+   <td>${esc(i.finding||'')}<div>${i.sourceUrl?`<a href="${esc(i.sourceUrl)}" target="_blank" rel="noopener">source</a> `:''}${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">official page</a>`:''}</div></td>
+   <td>${m.length?m.map(l=>`<a href="#" onclick="go('legal');setTimeout(()=>openLegal('${l.id}'),50);return false">${esc(l.title)}</a>`).join('<br>'):'<span class="muted">not in your register</span>'}</td>
+   <td>${a&&a.scanned===HZ.scannedAt?`<span class="pill done">Reviewed ${esc(fmt(a.at))}</span>`:(isStaff()?`<button class="btn sm alt" onclick="hzReview(${(HZ.items||[]).indexOf(i)})">${i.status==='Action required'||i.status==='Update available'?'Record review':'Log'}</button>`:'')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">No items.</td></tr>'}</table></div>
+  ${disc.length?`<div class="card"><b>Newly discovered (not on the watchlist yet)</b><table><tr><th>Item</th><th>Status</th><th>Why it matters</th></tr>${disc.map(d=>`<tr><td>${d.url?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:esc(d.name)}</td><td>${esc(d.status||'')}</td><td>${esc(d.finding||'')}</td></tr>`).join('')}</table></div>`:''}
+  ${hzLogHtml()}`;
+}
+/* ---------- Document register: controlled documents linked to the laws they cite ---------- */
+const DTYPE=['Policy','Procedure','Process','Form','Risk assessment','Manual','Plan','Other'],DSTAT=['Draft','In force','Withdrawn'];
+function docsHtml(){
+  const L=cache.docs.slice().sort((a,b)=>String(a.ref||a.title).localeCompare(String(b.ref||b.title)));
+  const valid=new Set(cache.legal.map(l=>l.id)),n=d=>(d.laws||[]).filter(x=>valid.has(x)).length;
+  return `<p class="muted">${isStaff()?'<button class="btn sm" onclick="openDoc()">+ Add document</button> ':''}${me.role==='owner'?'<button class="btn alt sm" onclick="preloadDocs()">Load GSSP policies</button> ':''}Link each document to the laws it cites. When the horizon scan flags a law, the documents that cite it are listed for review.</p>
+  <div class="card"><b>Where we are</b> <span class="muted">(${L.length} documents)</span>${qBar('scanned for cited laws',L.length?Math.round(100*L.filter(d=>d.lastScanOn).length/L.length):0)}${qBar('with at least one law linked',L.length?Math.round(100*L.filter(d=>n(d)).length/L.length):0)}</div>
+  <div class="card"><table><tr><th>Ref</th><th>Document</th><th>Type</th><th>Version</th><th>Status</th><th>Laws cited</th><th>Last scanned</th><th></th></tr>
+  ${L.map(d=>`<tr><td>${esc(d.ref||'')}</td><td>${esc(d.title)}</td><td>${esc(d.type||'')}</td><td>${esc(d.version||'')}</td><td><span class="pill ${d.status==='In force'?'done':'open'}">${esc(d.status||'')}</span></td><td>${n(d)||'<span class="muted">none linked</span>'}</td><td>${d.lastScanOn?esc(fmt(d.lastScanOn)):'<span class="muted">never</span>'}</td><td><button class="btn sm alt" onclick="openDoc('${d.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">No documents yet.</td></tr>'}</table></div>`;
+}
+async function preloadDocs(){
+  let P=[];try{P=await (await fetch('iso/gssp-documents-preload.json')).json()}catch(_){return alert('Could not read the pre-load file.')}
+  const byRef={},byLib={};cache.docs.forEach(d=>{byRef[d.ref]=d});cache.legal.forEach(l=>{byLib[l.libraryId]=l.id});
+  const todo=P.filter(p=>!byRef[p.ref]);
+  const link=P.filter(p=>byRef[p.ref]).map(p=>({d:byRef[p.ref],add:(p.laws||[]).map(x=>byLib['lib-'+x]).filter(x=>x&&!(byRef[p.ref].laws||[]).includes(x))})).filter(x=>x.add.length);
+  if(!todo.length&&!link.length)return alert('Nothing to load: every document and law link is already in the register.');
+  if(!confirm('Add '+todo.length+' new policies and '+link.reduce((n,x)=>n+x.add.length,0)+' extra law links to '+link.length+' existing documents? Existing documents are not otherwise changed.'))return;
+  const b=db.batch();
+  todo.forEach(p=>b.set(db.collection(C.docs).doc(),{orgId,ref:p.ref,title:p.title,type:p.type,version:p.version,status:p.status,owner:p.owner||'',issued:p.issued||'',laws:(p.laws||[]).map(x=>byLib['lib-'+x]).filter(Boolean),createdBy:me.uid,createdAt:ts()}));
+  link.forEach(x=>b.update(db.collection(C.docs).doc(x.d.id),{laws:firebase.firestore.FieldValue.arrayUnion(...x.add)}));
+  await b.commit();log('documents pre-loaded',todo.length+' new, '+link.length+' relinked');await load();legalTab='docs';go('legal');
+}
+function openDoc(id){
+  const x=id?cache.docs.find(v=>v.id===id):{type:DTYPE[0],status:'Draft',laws:[]};if(!x)return;
+  const can=isStaff(),dis=can?'':'disabled',sel=new Set(x.laws||[]),cset=new Set(x.clauses||DOCCL[x.ref]||[]);
+  const laws=cache.legal.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title)));
+  openDlg(`<h3>${id?esc(x.title):'Add document'}</h3>
+  <div class="row"><div><label>Reference</label><input id="d_ref" value="${esc(x.ref||'')}" ${dis}></div><div><label>Version</label><input id="d_ver" value="${esc(x.version||'')}" ${dis}></div>
+  <div><label>Type</label><select id="d_ty" ${dis}>${DTYPE.map(k=>`<option ${x.type===k?'selected':''}>${k}</option>`).join('')}</select></div>
+  <div><label>Status</label><select id="d_st" ${dis}>${DSTAT.map(k=>`<option ${x.status===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+  <label>Title</label><input id="d_t" value="${esc(x.title||'')}" ${dis}>
+  <div class="row"><div><label>Owner</label><input id="d_o" value="${esc(x.owner||'')}" ${dis}></div><div><label>Issued</label><input id="d_is" type="date" value="${esc(x.issued||'')}" ${dis}></div></div>
+  <label>ISO clauses this document is evidence for</label>
+  <div class="muted">First-pass suggestions from the document title; tick or untick to correct them. These feed the evidence map.</div>
+  ${STANDARDS.map(sd=>`<details style="margin:4px 0"><summary><b>${sd}</b> <span class="muted">(${(CLMAP[sd]||[]).filter(c=>cset.has(sd+'|'+c[0])).length} ticked)</span></summary><div style="max-height:180px;overflow:auto;border:1px solid #ccc;padding:6px">${(CLMAP[sd]||[]).map(c=>`<label style="display:block;font-weight:400"><input type="checkbox" class="d_cl" value="${sd}|${c[0]}" ${cset.has(sd+'|'+c[0])?'checked':''} ${dis}> ${esc(c[0])} ${esc(c[1])}</label>`).join('')}</div></details>`).join('')}
+  <label>Laws this document cites or relies on (from your register)</label>
+  <div style="max-height:200px;overflow:auto;border:1px solid #ccc;padding:6px">${laws.map(l=>`<label style="display:block;font-weight:400"><input type="checkbox" class="d_law" value="${l.id}" ${sel.has(l.id)?'checked':''} ${dis}> ${esc(l.title)}</label>`).join('')||'<span class="muted">Add laws to your register first.</span>'}</div>
+  ${can?`<div class="card"><b>Scan this document for laws</b><div class="muted">Reads the file in your browser and compares it with your register and the horizon scan. The text is not stored.</div>
+  <input type="file" id="sc_file" accept=".docx,.pdf,.txt,.md,.html"><textarea id="sc_paste" placeholder="or paste the text here" style="height:60px"></textarea>
+  <p><button class="btn alt sm" onclick="scanDoc('${id||''}')">Scan</button>${x.lastScanOn?` <span class="muted">Last scanned ${esc(fmt(x.lastScanOn))} by ${esc(x.lastScanBy||'')}: ${esc(x.lastScanNote||'')}</span>`:''}</p><div id="sc_out"></div></div>`:''}
+  <p><label>Files</label><span id="fl">${id?fileLinks('document',id):'<span class="muted">Save first, then upload</span>'}</span></p>
+  ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('document','${id}')">Upload selected</button></p>`:''}
+  <div class="row">${can?`<button class="btn" onclick="saveDoc('${id||''}')">Save</button>`:''}${can&&id?`<button class="btn alt" onclick="delDoc('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function saveDoc(id){
+  const t=$('d_t').value.trim();if(!t)return alert('Enter a title.');
+  const o={orgId,ref:$('d_ref').value.trim(),version:$('d_ver').value.trim(),type:$('d_ty').value,status:$('d_st').value,title:t,owner:$('d_o').value.trim(),issued:$('d_is').value,laws:[...document.querySelectorAll('.d_law:checked')].map(c=>c.value),clauses:[...document.querySelectorAll('.d_cl:checked')].map(c=>c.value),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.docs).doc(id).update(o);else await db.collection(C.docs).add(Object.assign(o,{createdBy:me.uid,createdAt:ts()}));
+  log('document saved',t);closeDlg();await load();legalTab='docs';go('legal');
+}
+async function delDoc(id){
+  if(!confirm('Remove this document from the register?'))return;
+  await db.collection(C.docs).doc(id).delete();log('document removed',id);closeDlg();await load();legalTab='docs';go('legal');
+}
+function docsForItem(name){
+  const k=hzNorm(name);if(!k)return[];
+  const ids=cache.legal.filter(l=>{const t=hzNorm(l.title);return t&&(t.includes(k)||k.includes(t))}).map(l=>l.id);
+  return cache.docs.filter(d=>(d.laws||[]).some(x=>ids.includes(x)));
+}
+const HZOUT=['No change needed in GSSP','GSSP documents or records updated','Action raised, not yet done','Not applicable to GSSP'];
+function hzLogHtml(){
+  const L=HZLOG.slice().sort((a,b)=>String(b.reviewedOn).localeCompare(String(a.reviewedOn))||String(b.at).localeCompare(String(a.at)));
+  return `<div class="card"><b>Review log</b> <span class="muted">every review is kept, with what was updated in GSSP</span> ${L.length?'<button class="btn sm alt" onclick="printHzLog()">Print log</button>':''}
+  <table><tr><th>Date</th><th>Item</th><th>Scan said</th><th>Outcome</th><th>Updated in GSSP</th><th>By</th></tr>
+  ${L.map(r=>`<tr><td>${esc(ukd(r.reviewedOn))}</td><td>${esc(r.name)}</td><td>${esc(r.status||'')}${r.finding?'<div class="muted">'+esc(r.finding)+'</div>':''}</td><td>${esc(r.outcome)}</td><td>${esc(r.updated||'Nothing updated')}${r.note?'<div class="muted">'+esc(r.note)+'</div>':''}</td><td>${esc(r.byName||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No reviews recorded yet.</td></tr>'}</table></div>`;
+}
+function hzReview(idx){
+  const i=(HZ.items||[])[idx];if(!i)return;
+  openDlg(`<h3>Record review: ${esc(i.name)}</h3><p class="muted">Scan status: ${esc(i.status)}. ${esc(i.finding||'')}</p>
+  <div class="row"><div><label>Reviewed on</label><input id="hr_on" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+  <div><label>Outcome</label><select id="hr_out">${HZOUT.map(o=>`<option>${o}</option>`).join('')}</select></div></div>
+  ${(()=>{const D=docsForItem(i.name);return D.length?`<p><b>Documents that cite this law (check each):</b><br>${D.map(d=>esc((d.ref?d.ref+' ':'')+d.title+(d.status==='In force'?'':' ('+d.status+')'))).join('<br>')}</p>`:'<p class="muted">No documents are linked to this law yet.</p>'})()}
+  <label>What was updated in GSSP (document references, records, what changed). Leave blank if nothing.</label><textarea id="hr_up"></textarea>
+  <label>Note (optional)</label><textarea id="hr_nt"></textarea>
+  <p><button class="btn" onclick="saveHzReview(${idx})">Save to log</button> <button class="btn alt" onclick="closeDlg()">Cancel</button></p>`);
+}
+async function saveHzReview(idx){
+  const i=HZ.items[idx];const k=hzNorm(i.name),on=$('hr_on').value||new Date().toISOString().slice(0,10);
+  const rec={orgId,name:i.name,status:i.status||'',finding:i.finding||'',scanned:HZ.scannedAt||'',reviewedOn:on,outcome:$('hr_out').value,updated:$('hr_up').value.trim(),note:$('hr_nt').value.trim(),by:me.uid,byName:me.name||me.email,at:new Date().toISOString()};
+  const r=await db.collection(C.hzlog).add(rec);HZLOG.push(Object.assign({id:r.id},rec));
+  const ack={at:rec.at,by:me.uid,byName:rec.byName,note:rec.note,scanned:HZ.scannedAt};
+  await db.collection(C.hzack).doc(orgId).set({orgId,items:{[k]:ack}},{merge:true});HZACK[k]=ack;
+  log('horizon review logged',i.name);closeDlg();renderHorizon();
+}
+function printHzLog(){
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId;
+  const L=HZLOG.slice().sort((a,b)=>String(b.reviewedOn).localeCompare(String(a.reviewedOn)));
+  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Legal horizon review log</title><style>body{font:12px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #000;padding:5px 7px;text-align:left;vertical-align:top}.m{color:#444}@media print{body{margin:12mm}}</style></head><body>
+  <h1>Legal horizon review log</h1><div>${esc(org)} · printed ${esc(ukd(new Date().toISOString().slice(0,10)))}</div>
+  <table><tr><th>Date</th><th>Item</th><th>Scan said</th><th>Outcome</th><th>Updated in GSSP</th><th>By</th></tr>
+  ${L.map(r=>`<tr><td>${esc(ukd(r.reviewedOn))}</td><td>${esc(r.name)}</td><td>${esc(r.status||'')}</td><td>${esc(r.outcome)}</td><td>${esc(r.updated||'Nothing updated')}${r.note?'<div class="m">'+esc(r.note)+'</div>':''}</td><td>${esc(r.byName||'')}</td></tr>`).join('')}</table>
+  <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
+}
+
+/* ---------- Setup (departments) ---------- */
+/* ---------- Setup checklist: what is still to fill in before the first audit cycle ---------- */
+function apprOk(subject){
+  const last=(cache.approvals||[]).filter(a=>a.subject===subject).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
+  return !!last&&last.status==='Approved'&&last.hash===aHash(aText(subject));
+}
+function setupList(){
+  const mr=(cache.meets||[]).filter(m=>/management review/i.test(m.type||'')).length,
+    sc=STANDARDS.filter(s=>((cache.scope.find(x=>x.id===sid(s))||{}).statement||'').trim()).length,
+    P=cache.programme.filter(x=>x.kind!=='cycle'),L=legStats();
+  const I=(t,done,detail,go)=>({t,done,detail,go});
+  return[
+   I('Departments added',cache.depts.length>0,cache.depts.length+' added',"go('setup')"),
+   I('Vessels listed',(cache.vessels||[]).length>0,(cache.vessels||[]).length+' listed',"go('setup')"),
+   I('Context and interested parties recorded',(cache.ctx||[]).length>0,(cache.ctx||[]).length+' recorded',"certTab='ctx';go('cert')"),
+   I('Context agreed by top management',apprOk('context'),'',"certTab='ctx';go('cert')"),
+   I('Scope written for all three standards',sc===3,sc+' of 3',"certTab='scope';go('cert')"),
+   I('Scope agreed by top management',apprOk('scope'),'',"certTab='scope';go('cert')"),
+   I('Business objectives recorded',cache.objectives.length>0,cache.objectives.length+' recorded',"certTab='obj';go('cert')"),
+   I('Objectives agreed by top management',apprOk('objectives'),'',"certTab='obj';go('cert')"),
+   I('Legal register loaded',cache.legal.length>0,cache.legal.length+' laws',"legalTab='register';go('legal')"),
+   I('Legal register fully evaluated',L.n>0&&L.evP===100,L.evP+'% evaluated',"legalTab='register';go('legal')"),
+   I('Policies and documents loaded',cache.docs.length>0,cache.docs.length+' documents',"legalTab='docs';go('legal')"),
+   I('Audit cycle start date set',!!cyc().start,cyc().start?ukd(cyc().start):'',"certTab='prog';go('cert')"),
+   I('Audit programme created',P.length>0,P.length+' audits planned',"certTab='prog';go('cert')"),
+   I('First internal audit raised',cache.audits.length>0,cache.audits.length+' raised',"certTab='audits';go('cert')"),
+   I('A management review recorded',mr>0,mr+' recorded',"go('meet')")];
+}
+function setupHtml(){
+  const L=setupList(),n=L.filter(x=>x.done).length,p=Math.round(100*n/L.length);
+  return `<div class="card"><h3 style="margin-top:0">Setup checklist</h3><p class="muted">What is left to fill in before the first audit cycle.</p>${qBar('of the setup is done ('+n+' of '+L.length+')',p)}
+  <table>${L.map(x=>`<tr><td><span class="pill ${x.done?'done':'open'}">${x.done?'Done':'To do'}</span></td><td>${esc(x.t)}${x.detail?' <span class="muted">('+esc(x.detail)+')</span>':''}</td><td><button class="btn sm alt" onclick="${x.go}">Open</button></td></tr>`).join('')}</table></div>`;
+}
+function renderSetup(){
+  $('main').innerHTML=setupHtml()+`<div class="card"><h3 style="margin-top:0">Departments</h3>
+  <p class="muted">Requests are sent to a department. Department users only see their own department's requests.</p>
+  <div class="row"><div><label>New department</label><input id="d_name"></div><div style="flex:0"><button class="btn" onclick="addDept()">Add</button></div></div>
+  <p>${cache.depts.map(d=>`<span class="pill">${esc(d.name)}</span> `).join('')||'<span class="muted">None yet.</span>'}</p></div>`+vesselsHtml();
+}
+/* Vessel register: pick a vessel on requests, findings and question sets so evidence says which boat it is about */
+const VTYPE=['Workboat','Dive boat','Tender or small craft','Yard craft','Other'];
+const VREG=['Workboat Code Edition 3 (WBC3)','Other code or class','Not certificated','Not sure yet'];
+function vesselOptions(){return '<option value=""></option>'+(cache.vessels||[]).filter(v=>v.status!=='Sold or removed').map(v=>`<option>${esc(v.name)}</option>`).join('')}
+function vesselsHtml(){
+  const V=(cache.vessels||[]).slice().sort((a,b)=>(a.dept||'').localeCompare(b.dept||'')||a.name.localeCompare(b.name));
+  return `<div class="card"><h3 style="margin-top:0">Vessels</h3><p class="muted">Every vessel the system covers, including the dive team's boats and any other boats. Pick the vessel when raising a request, finding or question set.</p>
+  <p><button class="btn" onclick="openVessel()">+ Add vessel</button> <button class="btn alt" onclick="loadCsVessels()">Load the 9 CrewSmart vessels</button></p>
+  <table><tr><th>Vessel</th><th>Team</th><th>Type</th><th>Certification</th><th>Survey or certificate due</th><th>Status</th><th></th></tr>
+  ${V.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.dept||'')}</td><td>${esc(v.type||'')}</td><td>${esc(v.regime||'')}${v.notes?'<div class="muted">'+esc(v.notes)+'</div>':''}</td><td>${esc(v.due?ukd(v.due):'')}</td><td>${esc(v.status||'Active')}</td><td><button class="btn sm alt" onclick="openVessel('${v.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No vessels yet.</td></tr>'}</table></div>`;
+}
+function openVessel(id){
+  const v=id?cache.vessels.find(x=>x.id===id):{type:VTYPE[0],regime:VREG[3],status:'Active'};if(!v)return;
+  openDlg(`<h3>${id?esc(v.name):'Add vessel'}</h3>
+  <div class="row"><div><label>Vessel name</label><input id="ve_n" value="${esc(v.name||'')}"></div>
+  <div><label>Team</label><select id="ve_d"><option value=""></option>${cache.depts.map(d=>`<option ${v.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+  <div><label>Type</label><select id="ve_t">${VTYPE.map(x=>`<option ${v.type===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label>Certification</label><select id="ve_r">${VREG.map(x=>`<option ${v.regime===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label>Next survey or certificate due</label><input id="ve_due" type="date" value="${esc(v.due||'')}"></div>
+  <div><label>Status</label><select id="ve_s">${['Active','Laid up','Sold or removed'].map(x=>`<option ${(v.status||'Active')===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label>Notes (certificate details, who operates it)</label><textarea id="ve_no">${esc(v.notes||'')}</textarea>
+  <div class="row"><button class="btn" onclick="saveVessel('${id||''}')">Save</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+const CSV9=['Aileen M','GSS Safety Boat 1','Laura M','Leanne P','Martine P','Megan M','Mena C of Rhu','Morag M','Sandy M'];
+async function loadCsVessels(){
+  const have=(cache.vessels||[]).map(x=>x.name.toLowerCase()),add=CSV9.filter(n=>!have.includes(n.toLowerCase()));
+  if(!add.length)return alert('All nine are already in the list.');
+  if(!confirm('Add '+add.length+' vessels? Open each one afterwards to set its team, type and certification.'))return;
+  for(const n of add)await db.collection(C.vessels).add({orgId,name:n,dept:'',type:n==='GSS Safety Boat 1'?'Tender or small craft':'Workboat',regime:VREG[3],due:'',status:'Active',notes:'From CrewSmart',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  log('CrewSmart vessels loaded',String(add.length));await load();go('setup');
+}
+async function saveVessel(id){
+  const n=$('ve_n').value.trim();if(!n)return alert('Enter the vessel name.');
+  if((cache.vessels||[]).some(x=>x.id!==id&&x.name.toLowerCase()===n.toLowerCase()))return alert('That vessel is already in the list.');
+  const doc={orgId,name:n,dept:$('ve_d').value,type:$('ve_t').value,regime:$('ve_r').value,due:$('ve_due').value,status:$('ve_s').value,notes:$('ve_no').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  if(id)await db.collection(C.vessels).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.vessels).add(doc)}
+  log('vessel saved',n);closeDlg();await load();go('setup');
+}
+async function addDept(){
+  const n=$('d_name').value.trim();if(!n)return;
+  if(cache.depts.some(d=>d.name.toLowerCase()===n.toLowerCase()))return alert('That department already exists.');
+  await db.collection(C.depts).add({orgId,name:n,createdBy:me.uid,createdAt:ts()});log('department added',n);await load();go('setup');
+}
+
+/* ---------- helpers ---------- */
+function openDlg(h){const b=$('dlgBody');b.innerHTML=h;[...b.children].reverse().some(e=>{if(e.querySelector&&(e.matches('button')||e.querySelector('button.btn'))&&!e.querySelector('input,select,textarea')){e.classList.add('dact');return true}return false});$('dlg').showModal();$('dlg').scrollTop=0}
+function closeDlg(){$('dlg').close()}
+function friendly(e){const c=String((e&&(e.code||e.message))||e||'');
+  if(/permission-denied|unauthorized/.test(c))return 'You do not have permission to do that. If you should, the Firestore or Storage rules may not have been applied yet.';
+  if(/unauthenticated|requires-recent-login|id-token/.test(c))return 'You have been signed out. Sign in again and repeat that.';
+  if(/unavailable|network|deadline-exceeded|retry-limit/.test(c))return 'Could not reach the server. Check your connection and try again. Nothing was lost on this page.';
+  if(/not-found/.test(c))return 'That record no longer exists. Refresh the page.';
+  if(/quota|resource-exhausted/.test(c))return 'The storage or usage limit has been reached. Tell your administrator.';
+  if(/canceled/.test(c))return 'The upload was cancelled.';
+  return 'Something went wrong ('+(c||'unknown')+'). Try again, and if it keeps happening tell your administrator.'}
+function toast(t){let b=$('toast');if(!b){b=document.createElement('div');b.id='toast';b.className='msg';b.setAttribute('role','alert');b.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;margin:0';b.onclick=()=>b.remove();document.body.appendChild(b)}b.textContent=t+' (click to dismiss)'}
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&(r.code||/firebase|firestore/i.test(String(r.name||''))))toast(friendly(r))});
+async function log(what,ref){try{await db.collection(C.activity).add({orgId,what,ref,by:me.uid,byName:me.name||me.email,at:ts()})}catch(_){}}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Audit questions</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--ink:#14202b;--mute:#5b6b79;--line:#d5dde4;--bg:#f4f6f8;--accent:#0b4f6c;--ok:#1b7a43;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--accent);color:#fff;padding:14px 16px}
+header h1{font-size:18px;margin:0}
+main{max-width:720px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.muted{color:var(--mute);font-size:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input[type=text],textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+textarea{min-height:64px}
+.ans{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.ans label{margin:0;border:2px solid var(--line);border-radius:8px;padding:12px;text-align:center;font-size:16px;color:var(--ink);cursor:pointer}
+.ans input{position:absolute;opacity:0;pointer-events:none}
+.ans input:checked+span{font-weight:700}
+.ans label.on{border-color:var(--accent);background:#e8f2f6}
+.btn{background:var(--accent);color:#fff;border:0;padding:14px 18px;border-radius:8px;font:inherit;width:100%;cursor:pointer;margin-top:8px}
+.btn.alt{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.btn.sm{width:auto;padding:8px 12px;font-size:14px}
+.msg{padding:12px;border-radius:8px;background:#fff6e5;border:1px solid #f0d49b;margin-bottom:12px}
+.ok{background:#e9f6ee;border-color:#b7dcc4}
+.file{display:block;font-size:14px;margin:2px 0}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
+.pkb{position:relative;overflow:hidden;text-align:center;margin:0;padding:14px 10px;min-height:52px;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--accent);cursor:pointer}
+.pkb input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+input[type=text],textarea{font-size:16px}
+@media (max-width:480px){.ans{grid-template-columns:1fr 1fr}main{padding:10px}.btn{padding:16px}}
+.bar{background:#ddd;height:8px;border-radius:4px;margin:6px 0 12px}.bar div{background:var(--accent);height:8px;border-radius:4px}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Audit questions</h1></header>
+<main id="main"><div class="msg">Loading…</div></main>
+<script>
+const MAX_MB=25,MAX_VID=200,DOCS='.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt',ANS=['Yes','Partly','No','Not applicable'];
+let db,storage,S=null,SID=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ukd=d=>{if(!d)return'';const[y,m,dd]=String(d).slice(0,10).split('-');return dd+'/'+m+'/'+y};
+function boot(){
+  if(!window.firebaseInitialized||!window.firebaseDb){setTimeout(boot,150);return}
+  db=window.firebaseDb;storage=firebase.storage();
+  const qp=new URLSearchParams(location.search);SID=qp.get('s');
+  if(qp.get('c'))return bootSurvey(qp.get('c'));
+  if(qp.get('r'))return bootReq(qp.get('r'));
+  if(!SID)return msg('This link is not complete. Please use the link in the email you were sent.');
+  db.collection('iso_auditsets').doc(SID).get().then(d=>{
+    if(!d.exists)return msg('This question set could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    S=d.data();draw();
+  }).catch(()=>msg('Could not open the question set. Check your connection and try again.'));
+}
+function msg(t){$('main').innerHTML='<div class="msg">'+esc(t)+'</div>'}
+function locked(){return S.status!=='Sent'}
+function draw(){
+  $('ttl').textContent=(S.orgName||'Audit')+' · audit questions';
+  const done=S.items.filter(i=>i.answer).length,L=locked();
+  $('main').innerHTML=`<div class="card"><b>${esc(S.ref)}</b> for ${esc(S.dept)}${S.vessel?' · '+esc(S.vessel):''}
+  <div class="muted">${S.due?'Please complete by '+esc(ukd(S.due))+'. ':''}Answer each question, add a note if useful, and attach evidence where asked (photos, videos, PDFs or documents). Your answers are saved when you press the buttons at the bottom.</div>
+  <div class="bar"><div style="width:${S.items.length?Math.round(100*done/S.items.length):0}%"></div></div><div class="muted" id="prog">${done} of ${S.items.length} answered</div></div>
+  ${S.brief?`<div class="card"><b>What this is</b><div>${esc(S.brief.what)}</div><b>What we need from you</b><div>${esc(S.brief.need)}</div><b>Please have ready</b><ul>${(S.brief.ready||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}
+  ${L?'<div class="msg ok">This question set has been submitted'+(S.answeredByName?' by '+esc(S.answeredByName):'')+'. Thank you. It can no longer be changed here.</div>':''}
+  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc(it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}
+   <div class="ans">${ANS.map(a=>`<label class="${it.answer===a?'on':''}"><input type="radio" name="a${i}" value="${a}" ${it.answer===a?'checked':''} ${L?'disabled':''} onchange="pick(${i},this.value)"><span>${a}</span></label>`).join('')}</div>
+   <label>Note</label><textarea id="n${i}" ${L?'disabled':''} oninput="S.items[${i}].note=this.value">${esc(it.note||'')}</textarea>
+   <div id="f${i}">${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>
+   ${L?'':`${pickers('up'+i)}<div class="muted" id="us${i}"></div>`}</div>`).join('')}
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="nm" value="${esc(S.answeredByName||S.respondent||'')}">
+  <button class="btn alt" onclick="save(false)">Save and finish later</button><button class="btn" onclick="save(true)">Submit answers</button><div id="sv" class="muted"></div></div>`}`;
+}
+const limFor=f=>/^video\//.test(f.type||'')?MAX_VID:MAX_MB;
+function pickers(fn){return `<div class="pk"><label class="btn alt pkb">Take a photo<input type="file" accept="image/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb">Record a video<input type="file" accept="video/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb">Choose photos, videos or files<input type="file" multiple accept="image/*,video/*,${DOCS}" onchange="${fn}(this)"></label></div><div class="muted">Photos and documents up to ${MAX_MB} MB, videos up to ${MAX_VID} MB. On a phone, a video over about a minute may be large: use Wi-Fi if you can.</div>`}
+async function putFile(path,f,out){const task=storage.ref(path).put(f);task.on('state_changed',sn=>{out.textContent='Uploading '+f.name+' '+Math.round(100*sn.bytesTransferred/sn.totalBytes)+'%'});const snap=await task;return snap.ref.getDownloadURL()}
+function pick(i,v){S.items[i].answer=v;document.querySelectorAll('input[name=a'+i+']').forEach(r=>r.parentNode.classList.toggle('on',r.checked));const d=S.items.filter(x=>x.answer).length;$('prog').textContent=d+' of '+S.items.length+' answered'}
+async function up(i,input){
+  const it=S.items[i];if(!input.files.length)return;it.files=it.files||[];$('us'+i).textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${S.orgId}/evidence/${SID}~${it.qid}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const url=await putFile(path,f,$('us'+i));it.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}
+    catch(e){alert('Upload failed for '+f.name+'. Check your connection and try again.')}
+  }
+  input.value='';$('us'+i).textContent='';$('f'+i).innerHTML=it.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('');
+  try{await db.collection('iso_auditsets').doc(SID).update({items:S.items})}catch(_){}
+}
+async function save(submit){
+  const nm=$('nm').value.trim();
+  if(submit){if(!nm)return alert('Please enter your name.');if(S.items.some(i=>!i.answer))return alert('Please answer every question, or choose Not applicable.');if(!confirm('Submit your answers? You will not be able to change them afterwards.'))return}
+  const upd={items:S.items,answeredByName:nm};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('sv').textContent='Saving…';
+  try{await db.collection('iso_auditsets').doc(SID).update(upd);if(submit){S.status='Answered';S.answeredByName=nm;draw();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can close this page and return to the same link later.'}
+  catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
+}
+/* ----- client questionnaire (?c=ID) ----- */
+let SV=null,CID=null;
+function bootSurvey(id){
+  CID=id;db.collection('iso_surveys').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This questionnaire could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    SV=d.data();drawSurvey();
+  }).catch(()=>msg('Could not open the questionnaire. Check your connection and try again.'));
+}
+function drawSurvey(){
+  $('ttl').textContent=(SV.orgName||'Client')+' · client feedback';
+  const L=SV.status!=='Sent';
+  $('main').innerHTML=`<div class="card"><b>${esc(SV.title||'Client feedback questionnaire')}</b>${SV.project?'<div class="muted">'+esc(SV.project)+'</div>':''}
+  <div class="muted">${SV.clientName?'Prepared for '+esc(SV.clientName)+'. ':''}Thank you for taking a few minutes. Your answers help us improve. ${SV.due?'Please reply by '+esc(ukd(SV.due))+'.':''}</div></div>
+  ${L?'<div class="msg ok">Thank you. Your feedback has been received'+(SV.respondentName?' from '+esc(SV.respondentName):'')+'.</div>':''}
+  ${SV.items.map((it,i)=>`<div class="card"><b>${esc(it.text)}</b>
+   ${it.type==='rating'?`<div class="muted">1 = very dissatisfied, 5 = very satisfied</div><div class="ans" style="grid-template-columns:repeat(3,1fr)">${[1,2,3,4,5,'N/A'].map(v=>`<label class="${String(it.answer)===String(v)?'on':''}"><input type="radio" name="s${i}" value="${v}" ${String(it.answer)===String(v)?'checked':''} ${L?'disabled':''} onchange="pickS(${i},this.value)"><span>${v}</span></label>`).join('')}</div>`
+   :it.type==='choice'?`<div class="ans" style="grid-template-columns:repeat(3,1fr)">${['Yes','Probably','No'].map(v=>`<label class="${it.answer===v?'on':''}"><input type="radio" name="s${i}" value="${v}" ${it.answer===v?'checked':''} ${L?'disabled':''} onchange="pickS(${i},this.value)"><span>${v}</span></label>`).join('')}</div>`
+   :`<textarea ${L?'disabled':''} oninput="SV.items[${i}].answer=this.value">${esc(it.answer||'')}</textarea>`}</div>`).join('')}
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="sn" value="${esc(SV.respondentName||SV.contactName||'')}"><label>Your role or company (optional)</label><input type="text" id="sr" value="${esc(SV.respondentRole||'')}">
+  <button class="btn alt" onclick="saveSurvey(false)">Save and finish later</button><button class="btn" onclick="saveSurvey(true)">Send feedback</button><div id="sv" class="muted"></div></div>`}`;
+}
+function pickS(i,v){SV.items[i].answer=v;document.querySelectorAll('input[name=s'+i+']').forEach(r=>r.parentNode.classList.toggle('on',r.checked))}
+async function saveSurvey(submit){
+  const nm=$('sn').value.trim();
+  if(submit){if(!nm)return alert('Please enter your name.');if(SV.items.some(i=>i.type!=='text'&&!i.answer))return alert('Please answer the rating and yes or no questions. Comments are optional.')}
+  const upd={items:SV.items,respondentName:nm,respondentRole:$('sr').value.trim()};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('sv').textContent='Saving…';
+  try{await db.collection('iso_surveys').doc(CID).update(upd);if(submit){SV.status='Answered';SV.respondentName=nm;drawSurvey();window.scrollTo(0,0)}else $('sv').textContent='Saved. You can return to the same link later.'}
+  catch(e){$('sv').textContent='Could not save. Check your connection and try again. Your answers are still on this page.'}
+}
+/* ----- evidence request (?r=ID) ----- */
+let RQ=null,RID=null;
+function bootReq(id){
+  RID=id;db.collection('iso_requests').doc(id).get().then(d=>{
+    if(!d.exists)return msg('This request could not be found. It may have been withdrawn. Please contact the person who sent it.');
+    RQ=d.data();RQ.files=RQ.files||[];drawReq();
+  }).catch(()=>msg('Could not open the request. Check your connection and try again.'));
+}
+const rqLocked=()=>RQ.status!=='Open'&&RQ.status!=='Returned';
+function rqFiles(){return RQ.files.map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
+function drawReq(){
+  $('ttl').textContent=(RQ.orgName||'Audit')+' · evidence request';const L=rqLocked();
+  $('main').innerHTML=`<div class="card"><b>${esc(RQ.ref)}</b> for ${esc(RQ.dept)}${RQ.vessel?' · '+esc(RQ.vessel):''}
+  <div class="muted">${RQ.due?'Please reply by '+esc(ukd(RQ.due))+'. ':''}${esc(RQ.standard||'')} ${esc(RQ.clause||'')}</div></div>
+  <div class="card"><b>What we need</b><div>${esc(RQ.text)}</div></div>
+  ${RQ.status==='Returned'&&RQ.reviewNote?'<div class="msg">More is needed: '+esc(RQ.reviewNote)+'</div>':''}
+  ${L?'<div class="msg ok">Your answer has been sent'+(RQ.answeredByName?' by '+esc(RQ.answeredByName):'')+'. Thank you.</div>':''}
+  <div class="card"><label>Your answer</label><textarea id="rq_a" ${L?'disabled':''} oninput="RQ.response=this.value">${esc(RQ.response||'')}</textarea>
+  <div id="rq_f">${rqFiles()}</div>
+  ${L?'':`${pickers('upReq')}<div class="muted" id="rq_us"></div>`}</div>
+  ${L?'':`<div class="card"><label>Your name</label><input type="text" id="rq_n" value="${esc(RQ.answeredByName||RQ.respondent||'')}">
+  <button class="btn alt" onclick="saveReqA(false)">Save and finish later</button><button class="btn" onclick="saveReqA(true)">Submit</button><div id="rq_sv" class="muted"></div></div>`}`;
+}
+async function upReq(input){
+  if(!input.files.length)return;$('rq_us').textContent='Uploading…';
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${RQ.orgId}/evidence/req_${RID}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const url=await putFile(path,f,$('rq_us'));RQ.files.push({name:f.name,url,path,size:f.size,at:new Date().toISOString()})}
+    catch(e){alert('Upload failed for '+f.name+'. Check your connection and try again.')}
+  }
+  input.value='';$('rq_us').textContent='';$('rq_f').innerHTML=rqFiles();
+  try{await db.collection('iso_requests').doc(RID).update({files:RQ.files})}catch(_){}
+}
+async function saveReqA(submit){
+  const nm=$('rq_n').value.trim();RQ.response=$('rq_a').value;
+  if(submit){if(!nm)return alert('Please enter your name.');if(!RQ.response.trim()&&!RQ.files.length)return alert('Please type an answer or attach evidence.');if(!confirm('Submit? You will not be able to change it afterwards.'))return}
+  const upd={response:RQ.response,files:RQ.files,answeredByName:nm};if(submit){upd.status='Answered';upd.answeredAt=firebase.firestore.FieldValue.serverTimestamp()}
+  $('rq_sv').textContent='Saving…';
+  try{await db.collection('iso_requests').doc(RID).update(upd);if(submit){RQ.status='Answered';RQ.answeredByName=nm;drawReq();window.scrollTo(0,0)}else $('rq_sv').textContent='Saved. You can return to the same link later.'}
+  catch(e){$('rq_sv').textContent='Could not save. Check your connection and try again. Your answer is still on this page.'}
+}
+boot();
+</script>
+</body>
+</html>

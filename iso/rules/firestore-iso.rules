@@ -1,0 +1,186 @@
+// ISOhub.PRO: Firestore rules block.
+// PASTE THIS INSIDE your existing `match /databases/{database}/documents { ... }` block.
+// Do NOT replace your whole rules file: the Firebase project is shared with other SafeSystems modules.
+// Every helper starts with "iso" so it cannot clash with an existing function.
+
+// One read of the caller's iso_members record per request (a missing record makes the rule fail, which denies).
+function isoMe() {
+  return get(/databases/$(database)/documents/iso_members/$(request.auth.uid)).data;
+}
+function isoAny() {
+  return request.auth != null && isoMe().orgIds is list;
+}
+function isoIn(org) {
+  return request.auth != null && org in isoMe().orgIds;
+}
+function isoStaff(org) {
+  return request.auth != null && org in isoMe().orgIds && isoMe().role in ['owner', 'auditor', 'admin'];
+}
+function isoOwner() {
+  return request.auth != null && isoMe().role == 'owner';
+}
+function isoDirector() {
+  return request.auth != null && isoMe().role in ['director', 'owner'];
+}
+
+// 1 and 2: who people are, and the organisation
+match /iso_members/{uid} {
+  allow read: if request.auth != null && (request.auth.uid == uid || isoOwner());
+  allow write: if isoOwner();
+}
+match /iso_orgs/{orgId} {
+  allow read: if isoIn(orgId);
+  allow write: if isoOwner();
+}
+
+// Records every member of the org can read; staff create and update; no delete
+match /iso_departments/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_scope/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_audits/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_findings/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_actions/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_evidence/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update, delete: if isoStaff(resource.data.orgId);
+}
+match /iso_objectives/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_providers/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_context/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_meetings/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_vessels/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+match /iso_hours/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+}
+
+// Staff create, update and delete (the app removes these)
+match /iso_legal_register/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+  allow delete: if isoStaff(resource.data.orgId);
+}
+match /iso_programme/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+  allow delete: if isoStaff(resource.data.orgId);
+}
+match /iso_documents/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId) && request.resource.data.orgId == resource.data.orgId;
+  allow delete: if isoStaff(resource.data.orgId);
+}
+
+// Append-only records: create but never change or delete
+match /iso_activity/{id} {
+  allow read: if isoStaff(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId) && request.resource.data.by == request.auth.uid;
+}
+match /iso_horizon_reviews/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+}
+
+// Horizon scan: shared read; written by the GitHub sync job (Admin SDK bypasses rules)
+match /iso_horizon/{id} {
+  allow read: if isoAny();
+}
+match /iso_horizon_ack/{orgId} {
+  allow read: if isoIn(orgId);
+  allow create, update: if isoStaff(orgId);
+}
+
+// Shared legal library: read by any ISO user, published by the owner
+match /iso_legal_library/{id} {
+  allow read: if isoAny();
+  allow write: if isoOwner();
+}
+
+// Top management agreement: staff submit as Pending; only a director or the owner decides
+match /iso_approvals/{id} {
+  allow read: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId) && request.resource.data.status == 'Pending';
+  allow update: if isoDirector() && isoIn(resource.data.orgId)
+    && request.resource.data.diff(resource.data).affectedKeys()
+         .hasOnly(['status', 'comment', 'decidedBy', 'decidedName', 'decidedOn']);
+}
+
+// ---- Emailed-link records: NO LOGIN. The long random document id is the key. ----
+// get is open (a single known id), list is staff only, so nobody can browse the collection.
+
+match /iso_auditsets/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.status == 'Sent'
+        && request.resource.data.status in ['Sent', 'Answered']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['items', 'status', 'answeredAt', 'answeredByName']));
+}
+
+match /iso_surveys/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.status == 'Sent'
+        && request.resource.data.status in ['Sent', 'Answered']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['items', 'status', 'answeredAt', 'respondentName', 'respondentRole']));
+}
+
+match /iso_requests/{id} {
+  allow get: if true;
+  allow list: if isoIn(resource.data.orgId);
+  allow create: if isoStaff(request.resource.data.orgId);
+  allow update: if isoStaff(resource.data.orgId)
+    || (resource.data.status in ['Open', 'Returned']
+        && request.resource.data.status in [resource.data.status, 'Answered']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['response', 'files', 'status', 'answeredAt', 'answeredByName']));
+}
