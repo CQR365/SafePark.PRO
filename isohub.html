@@ -528,7 +528,7 @@ async function removeLaw(id){
 /* One-off: fill "Why it applies" and "Where it applies" from the Airtable register (Direct/Indirect, relevance text) and the topic group. Fills blanks only. */
 async function fillApplicability(){
   if(me.role!=='owner')return;let A={};
-  try{A=await (await fetch('iso/legal-applicability.json')).json()}catch(_){return alert('Could not read the applicability file.')}
+  try{A=await (await fetch('iso/legal-applicability.json?v='+Date.now(),{cache:'no-store'})).json()}catch(_){return alert('Could not read the applicability file.')}
   const dn=n=>((cache.depts||[]).map(d=>d.name).find(x=>x&&new RegExp(n,'i').test(x)))||null;
   const nm={'Head Office':dn('head|office'),'Dive':dn('dive|diving'),'Vessels':dn('vessel|marine|ops')};
   const todo=cache.legal.filter(l=>A[l.libraryId]&&(!l.whyApplies||!(l.whereApplies||[]).length));
