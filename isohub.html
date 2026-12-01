@@ -276,6 +276,7 @@ function renderReq(){
 }
 function deptOptions(){const d=cache.depts.map(x=>x.name).sort();return d.length?d.map(n=>`<option>${esc(n)}</option>`).join(''):'<option value="">(add departments first)</option>'}
 function newReq(){
+  window._reqAudit='';
   openDlg(`<h3>New request</h3>
   <div class="row"><div><label>Department</label><select id="n_dept">${deptOptions()}</select></div>
   <div><label>Vessel (if the evidence is about one)</label><select id="n_ves">${vesselOptions()}</select></div>
@@ -289,7 +290,8 @@ function newReq(){
 }
 async function saveReq(){
   const txt=$('n_txt').value.trim();if(!txt||!$('n_dept').value)return alert('Choose a department and enter the request.');
-  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  const doc={orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',ref:ref('REQ'),dept:$('n_dept').value,vessel:$('n_ves').value,standard:$('n_std').value,clause:$('n_cl').value.trim(),text:txt,due:$('n_due').value,status:'Open',response:'',auditId:window._reqAudit||'',createdBy:me.uid,createdByName:me.name||me.email,createdAt:ts()};
+  window._reqAudit='';
   const to=$('n_to').value.trim(),nm=$('n_nm').value.trim();
   if(to&&!/^\S+@\S+\.\S+$/.test(to))return alert('Enter a valid email address, or leave it blank.');
   if(to){doc.sentTo=to;doc.respondent=nm}
@@ -678,6 +680,7 @@ function openAudit(id){
   <div><label>Status</label><select id="au_status" ${dis}>${ASTATUS.map(x=>`<option ${a.status===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
   <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
   <div class="row"><div><label>Department audited (departmental audits)</label><select id="au_dept" ${dis}><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${a.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
+  ${id&&can?auditFlow(a):''}
   <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
   <label>Clauses covered by this audit</label> <button type="button" class="btn alt sm" onclick="tickSuggested('ac','au_dept','au_obj')" ${dis}>Tick the clauses that suit this department</button><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
   <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
@@ -689,6 +692,57 @@ function openAudit(id){
   ${can&&id?`<input type="file" id="a_file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"><p><button class="btn alt sm" onclick="upload('audit','${id}')">Upload selected</button></p>`:''}
   <div class="row">${can?`<button class="btn" onclick="saveAudit('${id||''}')">Save</button>`:''}${id?`<button class="btn alt" onclick="printAudit('${id}','plan')">Print audit plan</button><button class="btn alt" onclick="printAudit('${id}','report')">Print audit report</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
   toggleStage();
+}
+
+/* auditor's own checks on a question set: physical-check flag, verification note and evidence files */
+function readVer(){const s=window._set;s.items.forEach((it,i)=>{const p=$('qp_'+i),v=$('qv_'+i);if(!p||!v)return;
+  const txt=v.value.trim();if(txt!==(it.ver||'')){it.verBy=me.name||me.email;it.verOn=new Date().toLocaleDateString('en-GB')}
+  it.phys=p.checked;it.ver=txt});return s}
+async function saveVer(id){
+  const s=readVer();const items=s.items.map(it=>{const c=Object.assign({},it);delete c.fid;return c});
+  await db.collection('iso_auditsets').doc(id).update({items});log('auditor checks saved',s.ref);
+  const i=cache.sets.findIndex(x=>x.id===id);if(i>-1)cache.sets[i].items=items;alert('Your checks are saved.');await load();openSet(id);
+}
+async function upVer(id,i){
+  const s=window._set,it=s.items[i],input=$('qvu_'+i);if(!input.files.length)return alert('Choose a file first.');
+  for(const f of input.files){
+    if(f.size>limFor(f)*1048576){alert(f.name+' is over '+limFor(f)+' MB.');continue}
+    const path=`iso/${orgId}/evidence/ver_${it.fid.replace(/~/g,'_')}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    try{const snap=await storage.ref(path).put(f);const url=await snap.ref.getDownloadURL();
+      const rec={orgId,parentType:'auditver',parentId:it.fid,name:f.name,storagePath:path,url,size:f.size,contentType:f.type||'',uploadedBy:me.uid,uploadedByName:me.name||me.email,uploadedAt:ts()};
+      const d=await db.collection(C.evidence).add(rec);cache.evidence.push(Object.assign({id:d.id},rec));
+    }catch(e){alert('Upload failed for '+f.name+'. '+friendly(e))}
+  }
+  input.value='';$('qvf_'+i).innerHTML=fileLinks('auditver',it.fid);
+}
+function reqFromItem(id,i){
+  const s=cache.sets.find(x=>x.id===id),it=s.items[i];closeDlg();newReq();
+  window._reqAudit=s.auditId||'';
+  if($('n_dept'))$('n_dept').value=s.dept;if($('n_ves')&&s.vessel)$('n_ves').value=s.vessel;
+  $('n_std').value=it.std;setCl('n_std','cl');$('n_cl').value=it.cl;
+  $('n_txt').value='Please send evidence for '+it.std+' '+it.cl+': '+it.text;
+}
+function reqForAudit(aid){
+  const a=cache.audits.find(x=>x.id===aid);closeDlg();newReq();window._reqAudit=aid;
+  if(a&&a.dept&&$('n_dept'))$('n_dept').value=a.dept;
+}
+function setForAudit(aid){
+  const a=cache.audits.find(x=>x.id===aid);closeDlg();newSet();
+  $('qs_au').value=aid;if(a&&a.dept&&$('qs_dept'))$('qs_dept').value=a.dept;setPreview();
+}
+function auditFlow(a){
+  const S=cache.sets.filter(x=>x.auditId===a.id),R=cache.requests.filter(x=>x.auditId===a.id),F=cache.findings.filter(x=>x.auditId===a.id);
+  let t=0,an=0,ph=0,vd=0,ev=0;S.forEach(x=>x.items.forEach(it=>{if(it.answer==='Not applicable')return;t++;if(it.answer)an++;if(it.phys){ph++;if((it.ver||'').trim()||filesFor('auditver',x.id+'~'+it.qid).length)vd++}ev+=filesFor('auditset',x.id+'~'+it.qid).length+(it.files||[]).length}));
+  const ro=R.filter(x=>x.status==='Open'||x.status==='Returned').length;
+  const row=(n,tt,st,btn)=>`<tr><td style="width:26px"><b>${n}</b></td><td><b>${tt}</b><div class="muted">${st}</div></td><td style="width:230px">${btn}</td></tr>`;
+  return `<div class="card"><h3 style="margin-top:0">Audit workflow</h3><table>
+   ${row(1,'Audit plan','Objectives, clauses, timetable and the checklist questions.',`<button class="btn alt sm" onclick="printAudit('${a.id}','plan')">Print audit plan</button>`)}
+   ${row(2,'Checklist sent to the department',S.length?S.map(x=>esc(x.ref)+' · '+esc(x.dept)+' · '+esc(x.status)).join('<br>'):'No question set yet.',`<button class="btn alt sm" onclick="setForAudit('${a.id}')">Create question set</button>${S.map(x=>` <button class="btn alt sm" onclick="openSet('${x.id}')">Open ${esc(x.ref)}</button>`).join('')}`)}
+   ${row(3,'Answers and evidence back',t?an+' of '+t+' questions answered; '+ev+' files attached by the department.':'Waiting for a question set.','')}
+   ${row(4,'Evidence requests and follow-up',R.length?R.length+' requested, '+ro+' still open.':'None raised for this audit.',`<button class="btn alt sm" onclick="reqForAudit('${a.id}')">New evidence request</button>`)}
+   ${row(5,'My physical checks',ph?vd+' of '+ph+' flagged checks recorded with my own evidence.':'Open a question set and tick Needs a physical check on any question.','')}
+   ${row(6,'Findings and report',F.length+' findings raised.',`<button class="btn alt sm" onclick="printAudit('${a.id}','report')">Print audit report</button>`)}
+  </table></div>`;
 }
 function toggleStage(){
   const stage=$('au_stage').value,sel=[...document.querySelectorAll('.au_std:checked')].map(x=>x.value.replace('ISO ',''));showCl('ac',[...document.querySelectorAll('.au_std:checked')].map(x=>x.value));
@@ -860,8 +914,13 @@ function openSet(id){
    <span id="qf_${i}">${fileLinks('auditset',fid)}</span>${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)} (from respondent)</a>`).join('')}
    ${canAns?`<div><input type="file" id="qu_${i}" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upSet('${id}',${i})">Upload</button></div>`:''}
    <div class="muted" id="qr_${i}">Proposed: <b>${esc(res||'awaiting answer')}</b></div>
-   ${staff&&s.status!=='Sent'||staff&&s.mode.startsWith('In')?`<label>Confirmed result</label><select id="qc_${i}" onchange="qFinal(${i})"><option value=""></option>${QRES.map(x=>`<option ${(it.final||'')===x?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`}).join('')}</div>
+   ${staff&&s.status!=='Sent'||staff&&s.mode.startsWith('In')?`<label>Confirmed result</label><select id="qc_${i}" onchange="qFinal(${i})"><option value=""></option>${QRES.map(x=>`<option ${(it.final||'')===x?'selected':''}>${x}</option>`).join('')}</select>`:''}
+   ${staff?`<div class="card" style="margin:8px 0 0"><b>My checks</b> <label style="display:inline-block;margin-left:12px;font-weight:400"><input type="checkbox" id="qp_${i}" ${it.phys?'checked':''} style="width:auto"> Needs a physical check</label>
+    <label>What I saw, who I spoke to, what I checked (objective evidence)</label><textarea id="qv_${i}">${esc(it.ver||'')}</textarea>
+    <span id="qvf_${i}">${fileLinks('auditver',fid)}</span>${it.verOn?' <span class="muted">Recorded by '+esc(it.verBy||'')+' on '+esc(it.verOn)+'</span>':''}
+    <div><input type="file" id="qvu_${i}" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"> <button class="btn alt sm" onclick="upVer('${id}',${i})">Upload my evidence</button> <button class="btn alt sm" onclick="reqFromItem('${id}',${i})">Request more evidence</button></div></div>`:''}</div>`}).join('')}</div>
   <div class="row">${canAns?`<button class="btn alt" onclick="saveSetAns('${id}',false)">Save draft</button><button class="btn" onclick="saveSetAns('${id}',true)">Submit answers</button>`:''}
+  ${staff?`<button class="btn alt" onclick="saveVer('${id}')">Save my checks</button>`:''}
   ${staff&&s.status!=='Sent'?`<button class="btn" onclick="confirmSet('${id}')">Confirm results and raise findings</button>`:''}
   <button class="btn alt" onclick="closeDlg()">Close</button></div>`);
   window._set=s;
@@ -1519,17 +1578,23 @@ function printAudit(id,kind){
   const F=cache.findings.filter(f=>f.auditId===id);
   const cnt=t=>F.filter(f=>f.type===t).length;
   const meta=[['Audit type',a.stage],['Date',ukd(a.date)],['Department',a.dept||'Whole system'],['Standards',(a.standards||[]).join(', ')],['Lead auditor',a.lead||''],['Team and observers',a.team||'']].map(r=>`<tr><th style="width:170px">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+  const SS=cache.sets.filter(x=>x.auditId===id);
+  const chkHtml=SS.length?SS.map(x=>`<h3>${esc(x.ref)} · ${esc(x.dept)}</h3><table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:80px">Evidence</th></tr>${x.items.map(it=>`<tr><td>${esc((it.std||'').replace('ISO ',''))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${it.ev?'Expected':''}</td></tr>`).join('')}</table>`).join(''):'<p class="m">No question set has been created for this audit yet.</p>';
+  const VR=[];SS.forEach(x=>x.items.forEach(it=>{const nf=filesFor('auditset',x.id+'~'+it.qid).length+(it.files||[]).length,nv=filesFor('auditver',x.id+'~'+it.qid).length;if(it.phys||(it.ver||'').trim()||nv)VR.push([x,it,nf,nv])}));
+  const verHtml=VR.length?`<table class="g"><tr><th style="width:90px">Clause</th><th>Question</th><th style="width:90px">Department answer</th><th>What I saw, who I spoke to, what I checked</th><th style="width:70px">Files</th></tr>${VR.map(([x,it,nf,nv])=>`<tr><td>${esc((it.std||'').replace('ISO ',''))} ${esc(it.cl)}</td><td>${esc(it.text)}</td><td>${esc(it.answer||'')}</td><td>${esc(it.ver||'')||'<span class="m">Physical check flagged, not yet recorded</span>'}${it.verOn?'<br><span class="m">'+esc(it.verBy||'')+', '+esc(it.verOn)+'</span>':''}</td><td>${nf} from department, ${nv} mine</td></tr>`).join('')}</table>`:'<p class="m">No physical checks recorded.</p>';
   const body=kind==='plan'?`
     <h2>1. Objectives, criteria and scope</h2><p>${esc(a.objectives||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
     <h2>2. Clauses to be covered</h2>${clHtml}
     <h2>3. Timetable</h2><table class="g"><tr><th style="width:90px">Time</th><th>Activity or process</th><th style="width:90px">Clause</th><th style="width:150px">Auditee</th></tr>${'<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>'.repeat(8)}</table>
-    <h2>4. Notes for auditees</h2><p>Please make available the people, records and areas relevant to the processes above. Findings will be raised as nonconformities or opportunities for improvement and recorded in ISOhub.</p>`
+    <h2>4. Checklist questions</h2>${chkHtml}
+    <h2>5. Notes for auditees</h2><p>Please make available the people, records and areas relevant to the processes above. Findings will be raised as nonconformities or opportunities for improvement and recorded in ISOhub.</p>`
   :`
     <h2>1. Objectives, criteria and scope</h2><p>${esc(a.objectives||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
     <h2>2. Clauses covered</h2>${clHtml}
     <h2>3. Summary of findings</h2><p>Major nonconformities: <b>${cnt('Major NC')}</b> &nbsp; Minor nonconformities: <b>${cnt('Minor NC')}</b> &nbsp; Opportunities for improvement: <b>${cnt('OFI')}</b></p>
     <table class="g"><tr><th style="width:120px">Ref</th><th style="width:70px">Type</th><th style="width:100px">Clause</th><th>Description</th><th style="width:70px">Status</th></tr>${F.map(f=>`<tr><td>${esc(f.ref)}</td><td>${esc(f.type)}</td><td>${esc((f.standard||'').replace('ISO ',''))} ${esc(f.clause||'')}</td><td>${esc(f.description)}</td><td>${esc(f.status)}</td></tr>`).join('')||'<tr><td colspan="5" class="m">No findings are linked to this audit.</td></tr>'}</table>
-    <h2>4. Outcome and conclusions</h2><p>${esc(a.outcome||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
+    <h2>4. Objective evidence and verification</h2>${verHtml}
+    <h2>5. Outcome and conclusions</h2><p>${esc(a.outcome||'').replace(/\n/g,'<br>')||'&nbsp;'}</p>
     ${a.stage==='Stage 2'||a.stage==='Recertification'?`<p><b>Certification decision:</b> ${esc(a.decision||'Pending')}</p>`:''}`;
   const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(refn)} ${kind==='plan'?'Audit Plan':'Audit Report'}</title><style>
