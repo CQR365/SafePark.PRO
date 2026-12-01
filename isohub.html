@@ -144,7 +144,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* ===== ISOhub v0.1 — core pathway: requests, evidence, findings, actions =====
    All data lives in iso_ collections (see iso/FIRESTORE-RULES-LOG.md).
    Access is by membership record iso_members/{uid}: { orgIds:[], role:'auditor'|'admin'|'dept'|'director'(top management: approves objectives and scope, read-only otherwise), departments:[], name }  */
-const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context',vessels:'iso_vessels',surveys:'iso_surveys',hours:'iso_hours'};
+const C={members:'iso_members',orgs:'iso_orgs',depts:'iso_departments',requests:'iso_requests',evidence:'iso_evidence',legal:'iso_legal_register',scope:'iso_scope',audits:'iso_audits',horizon:'iso_horizon',hzack:'iso_horizon_ack',library:'iso_legal_library',findings:'iso_findings',actions:'iso_actions',activity:'iso_activity',objectives:'iso_objectives',programme:'iso_programme',providers:'iso_providers',hzlog:'iso_horizon_reviews',docs:'iso_documents',sets:'iso_auditsets',meets:'iso_meetings',apps:'iso_approvals',ctx:'iso_context',vessels:'iso_vessels',surveys:'iso_surveys',hours:'iso_hours',prev:'iso_provider_reviews'};
 const CLAUSES=['4.1','4.2','4.3','4.4','5.1','5.2','5.3','6.1','6.2','6.3','7.1','7.2','7.3','7.4','7.5','8.1','8.2','8.3','8.4','8.5','8.6','8.7','9.1','9.2','9.3','10.1','10.2'];
 const STANDARDS=['ISO 9001','ISO 14001','ISO 45001'];
 const CLMAP={'ISO 9001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the quality management system"], ["4.4", "Quality management system"], ["5.1", "Leadership and commitment"], ["5.1.1", "General"], ["5.1.2", "Customer focus"], ["5.2", "Quality policy"], ["5.3", "Roles, responsibilities and authorities"], ["6.1", "Actions to address risks and opportunities"], ["6.1.1", "Determining risks and opportunities"], ["6.1.2", "Actions to address risks"], ["6.1.3", "Actions to address opportunities"], ["6.2", "Quality objectives and planning to achieve them"], ["6.3", "Planning of changes"], ["7.1", "Resources"], ["7.1.1", "General"], ["7.1.2", "People"], ["7.1.3", "Infrastructure"], ["7.1.4", "Environment for the operation of processes"], ["7.1.5", "Monitoring and measuring resources"], ["7.1.6", "Organizational knowledge"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4", "Communication"], ["7.5", "Documented information"], ["7.5.1", "General"], ["7.5.2", "Creating and updating documented information"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Requirements for products and services"], ["8.2.1", "Customer communication"], ["8.2.2", "Determining requirements for products and services"], ["8.2.3", "Review of requirements for products and services"], ["8.2.4", "Changes to requirements for products and services"], ["8.3", "Design and development of products and services"], ["8.3.1", "General"], ["8.3.2", "Design and development planning"], ["8.3.3", "Design and development inputs"], ["8.3.4", "Design and development controls"], ["8.3.5", "Design and development outputs"], ["8.3.6", "Design and development changes"], ["8.4", "Control of externally provided processes, products and services"], ["8.4.1", "General"], ["8.4.2", "Type and extent of control"], ["8.4.3", "Information for external providers"], ["8.5", "Production and service provision"], ["8.5.1", "Control of production and service provision"], ["8.5.2", "Identification and traceability"], ["8.5.3", "Property belonging to customers or external providers"], ["8.5.4", "Preservation"], ["8.5.5", "Post-delivery activities"], ["8.5.6", "Control of changes"], ["8.6", "Release of products and services"], ["8.7", "Control of nonconforming outputs"], ["9.1", "Monitoring, measurement, analysis and evaluation"], ["9.1.1", "General"], ["9.1.2", "Customer satisfaction"], ["9.1.3", "Analysis and evaluation"], ["9.2", "Internal audit"], ["9.2.1", "General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["9.3.1", "General"], ["9.3.2", "Management review inputs"], ["9.3.3", "Management review results"], ["10.1", "Continual improvement"], ["10.2", "Nonconformity and corrective action"]],'ISO 14001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of interested parties"], ["4.3", "Determining the scope of the environmental management system"], ["4.4", "Environmental management system"], ["5.1", "Leadership and commitment"], ["5.2", "Environmental policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2", "Environmental aspects"], ["6.1.3", "Compliance obligations"], ["6.1.4", "Planning action"], ["6.2.1", "Environmental objectives"], ["6.2.2", "Planning actions to achieve environmental objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1", "Operational planning and control"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Continual improvement - General"], ["10.2", "Nonconformity and corrective action"], ["10.3", "Continual improvement"]],'ISO 45001':[["4.1", "Understanding the organization and its context"], ["4.2", "Understanding the needs and expectations of workers and other interested parties"], ["4.3", "Determining the scope of the OH&S management system"], ["4.4", "OH&S management system"], ["5.1", "Leadership and commitment"], ["5.2", "OH&S policy"], ["5.3", "Organizational roles, responsibilities and authorities"], ["5.4", "Consultation and participation of workers"], ["6.1.1", "Actions to address risks and opportunities - General"], ["6.1.2.1", "Hazard identification"], ["6.1.2.2", "Assessment of OH&S risks and other risks to the OH&S management system"], ["6.1.2.3", "Assessment of OH&S opportunities and other opportunities"], ["6.1.3", "Determination of legal requirements and other requirements"], ["6.1.4", "Planning action"], ["6.2.1", "OH&S objectives"], ["6.2.2", "Planning to achieve OH&S objectives"], ["7.1", "Resources"], ["7.2", "Competence"], ["7.3", "Awareness"], ["7.4.1", "Communication - General"], ["7.4.2", "Internal communication"], ["7.4.3", "External communication"], ["7.5.1", "Documented information - General"], ["7.5.2", "Creating and updating"], ["7.5.3", "Control of documented information"], ["8.1.1", "Operational planning and control - General"], ["8.1.2", "Eliminating hazards and reducing OH&S risks"], ["8.1.3", "Management of change"], ["8.1.4", "Procurement (including contractors and outsourcing)"], ["8.2", "Emergency preparedness and response"], ["9.1.1", "Monitoring, measurement, analysis and performance evaluation - General"], ["9.1.2", "Evaluation of compliance"], ["9.2.1", "Internal audit - General"], ["9.2.2", "Internal audit programme"], ["9.3", "Management review"], ["10.1", "Improvement - General"], ["10.2", "Incident, nonconformity and corrective action"], ["10.3", "Continual improvement"]]};
@@ -152,7 +152,7 @@ const clOpts=std=>(CLMAP[std]||[]).map(c=>`<option value="${c[0]}">${esc(c[1])}<
 function setCl(sel,dl){const d=$(dl);if(d)d.innerHTML=clOpts($(sel).value)}
 const MAX_MB=25,MAX_VID=200,limFor=f=>/^video\//.test(f.type||'')?MAX_VID:MAX_MB;
 let HZ=null,HZACK={},HZLOG=[],hzf='',certTab='scope',LIB=null,legalTab='register',lf={j:'',c:'',s:'',q:''};
-let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[],vessels:[],surveys:[],hours:[]};
+let db,auth,storage,me=null,orgId=null,orgs={},view='dash',cache={requests:[],findings:[],actions:[],evidence:[],depts:[],legal:[],scope:[],audits:[],objectives:[],programme:[],providers:[],docs:[],sets:[],meets:[],approvals:[],ctx:[],vessels:[],surveys:[],hours:[],previews:[]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -193,8 +193,8 @@ function showFatal(t){$('loginView').classList.remove('hide');$('appView').class
 async function load(quiet){
   const q=n=>db.collection(n).where('orgId','==',orgId).get().then(s=>s.docs.map(d=>Object.assign({id:d.id},d.data())));
   try{
-    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy,hr]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys),q(C.hours)]);
-    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy,hours:hr};
+    const [r,f,a,e,d,l,sc,au,ob,pg,pv,dc,qs,mt,ap,cx,vs,sy,hr,pr]=await Promise.all([q(C.requests),q(C.findings),q(C.actions),q(C.evidence),q(C.depts),q(C.legal),q(C.scope),q(C.audits),q(C.objectives),q(C.programme),q(C.providers),q(C.docs),q(C.sets),q(C.meets),q(C.apps),q(C.ctx),q(C.vessels),q(C.surveys),q(C.hours),q(C.prev)]);
+    cache={requests:r,findings:f,actions:a,evidence:e,depts:d,legal:l,scope:sc,audits:au,objectives:ob,programme:pg,providers:pv,docs:dc,sets:qs,meets:mt,approvals:ap,ctx:cx,vessels:vs,surveys:sy,hours:hr,previews:pr};
   }catch(e){if(quiet)return;return $('main').innerHTML='<div class="msg">Could not load data. '+esc(friendly(e))+'</div>'}
   window._loadedAt=new Date();buildNav();render();
 }
@@ -748,6 +748,7 @@ function auditFlow(a){
    ${row(3,'Answers and evidence back',t?an+' of '+t+' questions answered; '+ev+' files attached by the department.':'Waiting for a question set.','')}
    ${row(4,'Evidence requests and follow-up',R.length?R.length+' requested, '+ro+' still open.':'None raised for this audit.',`<button class="btn alt sm" onclick="reqForAudit('${a.id}')">New evidence request</button>`)}
    ${row(5,'My physical checks',ph?vd+' of '+ph+' flagged checks recorded with my own evidence.':'Open a question set and tick Needs a physical check on any question.','')}
+   ${/8\.4|8\.1\.4/.test((a.clauses||[]).join(','))?row('+','External provider reviews (clause 8.4)',(()=>{const R=cache.previews.filter(r=>r.status!=='Sent');return R.length?R.length+' reviews returned: '+R.slice(0,6).map(r=>esc(r.name)+' '+prAvg(r).toFixed(1)+(prFlag(r)?' (flagged)':'')).join('; ')+'.':'No provider reviews returned yet.'})(),'<button class="btn alt sm" onclick="go(\'prov\')">Open providers</button>'):''}
    ${row(6,'Findings and report',F.length+' findings raised.',`<button class="btn alt sm" onclick="printAudit('${a.id}','report')">Print audit report</button>`)}
   </table></div>`;
 }
@@ -1059,6 +1060,7 @@ function agendaFor(d){
     ['Incidents and near misses since the last meeting',[]],
     ['Findings and corrective actions: '+openF+' open, '+lateA+' action'+(lateA===1?'':'s')+' overdue',[]],
     ['Audits done since the last meeting and next due',nxt],
+    ...(()=>{const p=prSummary();return p?[['Performance of external providers: '+p.n+' review'+(p.n===1?'':'s')+' returned, average '+p.avg.toFixed(1)+' of 5',p.flagged.length?['Flagged: '+p.flagged.join('; ')]:[]]]:[]})(),
     ['Focus this month: '+deep[0],deep[1]],
     ['Changes affecting the management system (context, scope, legal, people, equipment)',[]],
     ['Decisions and actions agreed (who, what, by when)',[]],
@@ -1746,6 +1748,7 @@ function provBtns(x){
   let h='';
   if(x.stage==='Submitted'||x.stage==='Finance returned')h+=`<button class="btn sm" onclick="reviewProv('${x.id}')">Review</button> `;
   if(x.formId&&(x.stage==='Listed'||x.stage==='Invited'||x.stage==='Returned'))h+=`<button class="btn sm alt" onclick="reqUpdate('${x.id}')">${x.stage==='Listed'?'Request update':'Resend link'}</button> `;
+  if(x.stage==='Listed'||x.status==='Approved'||x.status==='Conditional'){h+=`<button class="btn sm alt" onclick="reqReview('${x.id}')">Request review</button> `;const n=cache.previews.filter(r=>r.providerId===x.id).length;if(n)h+=`<button class="btn sm alt" onclick="showReviews('${x.id}')">Reviews (${n})</button> `}
   return h;
 }
 function inviteProv(){
@@ -1855,6 +1858,59 @@ async function reqUpdate(id){
   mailProv(x.formId,to,((x.submission||{}).contactName)||'',x.stage==='Listed'?'update':'invite',x.userEmail,note);
 }
 
+
+/* ---------- Provider performance reviews by the person or department using them (iso_provider_reviews) ---------- */
+const PRQ=[['delivery','Delivery: on time and as agreed'],['quality','Quality of the work or product'],['safety','Safety and compliance on site or aboard'],['comms','Communication and responsiveness'],['value','Value for money']];
+const prLink=id=>location.origin+location.pathname.replace(/[^/]*$/,'')+'isohub-respond.html?v='+id;
+const prAvg=r=>{const v=PRQ.map(q=>+((r.scores||{})[q[0]])||0).filter(Boolean);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+const prFlag=r=>r.status!=='Sent'&&(prAvg(r)&&prAvg(r)<3||r.incidents==='Yes'||r.again==='No');
+function reqReview(id){
+  const x=cache.providers.find(v=>v.id===id);if(!x)return;
+  openDlg(`<h3>Request a review of ${esc(x.name)}</h3>
+  <p class="muted">Emails a link to the person who uses this provider. They score them and say whether there were any problems. No login needed.</p>
+  <div class="row"><div><label>Reviewer's name</label><input id="rr_n"></div><div><label>Reviewer's email</label><input id="rr_e" type="email" value="${esc(x.userEmail||'')}"></div></div>
+  <div class="row"><div><label>Please reply by</label><input id="rr_d" type="date" value="${addDays(14)}"></div></div>
+  <label>Anything to ask them to think about (optional)</label><textarea id="rr_m"></textarea>
+  <div class="row"><button class="btn" onclick="sendReview('${id}')">Create and open email</button><button class="btn alt" onclick="closeDlg()">Cancel</button></div>`);
+}
+async function sendReview(id){
+  const x=cache.providers.find(v=>v.id===id),e=$('rr_e').value.trim(),nm=$('rr_n').value.trim();if(!x)return;
+  if(!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a valid email address.');
+  const d=await db.collection(C.prev).add({orgId,orgName:(orgs[orgId]&&orgs[orgId].name)||'',providerId:id,name:x.name,supplies:x.supplies||'',dept:x.dept||'',status:'Sent',sentTo:e,reviewer:nm,due:$('rr_d').value,message:$('rr_m').value.trim(),scores:{},requestedByName:me.name||'',createdBy:me.uid,createdAt:ts(),sentOn:new Date().toISOString().slice(0,10)});
+  log('provider review requested',x.name);closeDlg();await load();renderProv();
+  const body=(nm?'Hello '+nm+',\n\n':'Hello,\n\n')+'Please could you review how '+x.name+(x.supplies?' ('+x.supplies+')':'')+' have performed for you. It takes about two minutes and needs no login'+($('rr_d').value?', by '+ukd($('rr_d').value):'')+':\n'+prLink(d.id)+'\n\n'+($('rr_m')&&$('rr_m').value?$('rr_m').value+'\n\n':'')+'Thank you,\n'+(me.name||'');
+  window.location.href='mailto:'+encodeURIComponent(e)+'?subject='+encodeURIComponent('Supplier review: '+x.name)+'&body='+encodeURIComponent(body);
+}
+function showReviews(id){
+  const x=cache.providers.find(v=>v.id===id);if(!x)return;
+  const R=cache.previews.filter(r=>r.providerId===id).sort((a,b)=>String(b.sentOn||'').localeCompare(String(a.sentOn||'')));
+  openDlg(`<h3>Reviews of ${esc(x.name)}</h3>
+  ${R.map(r=>`<div class="card" style="margin:8px 0"><b>${esc(ukd(r.sentOn))}</b> · ${esc(r.reviewer||r.sentTo)} · <span class="pill ${r.status==='Sent'?'open':'done'}">${r.status==='Sent'?'Waiting':esc(r.status)}</span>${prFlag(r)?' <span class="pill open">Flagged</span>':''}
+  ${r.status!=='Sent'?`<div>Average ${prAvg(r).toFixed(1)} of 5 · ${PRQ.map(q=>esc(q[1].split(':')[0])+' '+((r.scores||{})[q[0]]||'-')).join(' · ')}</div><div>Problems or incidents: ${esc(r.incidents||'-')}${r.incidentText?' · '+esc(r.incidentText):''}</div><div>Would use again: ${esc(r.again||'-')}</div>${r.comments?'<div>'+esc(r.comments)+'</div>':''}${(r.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
+  <div class="row" style="margin-top:6px">${r.status==='Answered'?`<button class="btn sm" onclick="markReviewed('${r.id}','${id}')">Mark as reviewed</button>`:''}${prFlag(r)?`<button class="btn sm alt" onclick="prFinding('${r.id}')">Raise finding or OFI</button>`:''}</div>`:`<div class="muted">Sent to ${esc(r.sentTo)}${r.due?', due '+esc(ukd(r.due)):''}</div>`}</div>`).join('')||'<p class="muted">No reviews requested yet.</p>'}
+  <div class="row"><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+async function markReviewed(rid,pid){
+  const r=cache.previews.find(v=>v.id===rid);if(!r)return;
+  await db.collection(C.prev).doc(rid).update({status:'Reviewed',reviewedBy:me.name||'',reviewedAt:ts()});
+  const p=cache.providers.find(v=>v.id===pid),upd={lastReview:new Date().toISOString().slice(0,10),lastReviewScore:+prAvg(r).toFixed(1),updatedAt:ts()};
+  if(p&&p.reviewDue){const n=addDays(365);if(p.reviewDue<n)upd.reviewDue=n}
+  await db.collection(C.providers).doc(pid).update(upd);
+  log('provider review reviewed',r.name);await load();renderProv();showReviews(pid);
+  if(prFlag(r)&&p&&p.riskScore)alert('This review was flagged. Consider re-scoring the risk to the business for '+p.name+'.');
+}
+function prFinding(rid){
+  const r=cache.previews.find(v=>v.id===rid);if(!r)return;
+  newFinding(null);
+  setTimeout(()=>{if($('f_std'))$('f_std').value='ISO 9001';if($('f_std'))setCl('f_std','cl2');if($('f_cl'))$('f_cl').value='8.4.2';if($('f_dept')&&r.dept)$('f_dept').value=r.dept;
+    if($('f_desc'))$('f_desc').value='Performance review of external provider '+r.name+': average '+prAvg(r).toFixed(1)+' of 5'+(r.incidents==='Yes'?'; problems or incidents reported: '+(r.incidentText||''):'')+(r.again==='No'?'; reviewer would not use them again':'')+'.';
+    if($('f_ev'))$('f_ev').value='Provider review '+(r.sentOn||'')+' by '+(r.reviewer||r.sentTo)+(r.comments?': '+r.comments:'');if($('f_req'))$('f_req').value='ISO 9001 8.4.2: external providers are monitored and their performance evaluated.'},50);
+}
+function prSummary(){
+  const R=cache.previews.filter(r=>r.status!=='Sent');if(!R.length)return null;
+  const avg=R.reduce((a,r)=>a+prAvg(r),0)/R.length,fl=R.filter(prFlag);
+  return {n:R.length,avg,flagged:[...new Set(fl.map(r=>r.name))]};
+}
 
 /* ---------- Bulk upload of existing providers from a CSV ---------- */
 const PCSV=['name','type','supplies','department','contact','email','likelihood','impact','status','approved_on','review_due','certificate_type','certificate_expiry','notes'];

@@ -117,3 +117,7 @@ Separate audit plan and report generators, other standards' layers, email remind
 - New `iso_provider_finance/{id}`: finance review emailed by link (`?f=ID`), sent only after compliance approval. Unauthenticated `get`; unauthenticated `update` only while status is Sent, only keys `status`, `decidedByName`, `decidedOn`, `comment`, `finance`, and status may only become Approved or Returned. Staff create and update.
 - Storage: respondent create and get on `iso/{orgId}/evidence/pf_{formId}/...` only while the form is Open or Returned.
 - `iso_providers` documents gain optional fields (stage, formId, financeId, docs, submission etc). No rule change: staff update is fields-open.
+
+## 1 Dec 2026: provider performance reviews
+- New `iso_provider_reviews/{id}`: review of a provider by the person using them, emailed by link (`isohub-respond.html?v=ID`). Unauthenticated `get`; unauthenticated `update` only while status is Sent, only keys `scores`, `incidents`, `incidentText`, `again`, `comments`, `files`, `respondentName`, `answeredAt`, `status`, and status may only become Answered. Org members list; staff create and update.
+- Storage: respondent create and get on `iso/{orgId}/evidence/pr_{reviewId}/...` only while the review is Sent.
