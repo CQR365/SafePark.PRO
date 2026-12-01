@@ -1087,9 +1087,59 @@ async function addPlanned(){
   await db.collection(C.meets).add({orgId,type:'Management review',date:d,status:'Planned',myRole:'Chaired',standards:[...STANDARDS],chair:p.chair||'',attendees:p.attendees||'',topMgmt:false,inputs:[],decisions:'',actionsText:'',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
   log('management review planned',d);closeDlg();await load();go('meet');
 }
+/* H&S committee: quarterly (March, June, September, December), standing items plus a focus topic each quarter */
+const HFOCUS={3:['Risk assessments and hazards',['New or changed work and the risk assessments for it (45001 6.1.2)','Risk assessment library: reviews due and gaps','PPE and manual handling concerns']],
+6:['Incident trends and injury rates',['Incident and near miss trends since the last meeting (45001 9.1)','Injury rate and hours worked, rolling twelve months','Vessels, diving and civils: lessons learned']],
+9:['Emergency arrangements and wellbeing',['Emergency arrangements, drills and first aid cover (45001 8.2)','Fire safety and alarm arrangements','Welfare and absence arrangements']],
+12:['Annual health and safety review',['Injury rates and incidents for the year','Health and safety objectives for next year (45001 6.2)','Training and competence needs for next year']]};
+function hsAgendaFor(d){
+  const mo=+d.slice(5,7),q=[3,6,9,12].find(x=>x>=mo)||12,F=HFOCUS[q];
+  const prevAll=cache.meets.filter(x=>x.type==='H&S committee'&&x.date&&x.date<d).sort((a,b)=>b.date.localeCompare(a.date));
+  const prev=prevAll[0],mr=cache.meets.filter(x=>x.type==='Management review'&&x.attendees).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  const today=new Date().toISOString().slice(0,10);
+  const carried=((prev&&prev.actionsText)||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const openA=cache.actions.filter(a=>a.status!=='Closed');
+  const actSub=carried.concat(openA.slice(0,8).map(a=>(a.ref||'')+' '+(a.action||'')+(a.owner?' ('+a.owner+')':'')+(a.due?' due '+ukd(a.due):'')));
+  if(openA.length>8)actSub.push('and '+(openA.length-8)+' more open actions in ISOhub');
+  const lateA=openA.filter(a=>a.due&&a.due<today).length,openF=cache.findings.filter(f=>f.status!=='Closed').length;
+  return {prev,att:(prev&&prev.attendees)||(mr&&mr.attendees)||'',rows:[
+    ['Apologies and attendance',[]],
+    ['Actions from the last meeting (anything not closed carries into this meeting)',actSub.length?actSub:['No actions carried forward']],
+    ['Incidents and near misses reviewed',[]],
+    ['Risk assessments and changes consulted on',[]],
+    ['Concerns and suggestions raised by workers or their representatives',[]],
+    ['Inspection and audit findings: '+openF+' open, '+lateA+' action'+(lateA===1?'':'s')+' overdue',[]],
+    ['Legal and horizon updates',[]],
+    ['Focus this quarter: '+F[0],F[1]],
+    ['Decisions and actions agreed (who, what, by when)',[]],
+    ['Any other business and date of the next meeting',[]]]};
+}
+function hsHtml(d){return '<ul>'+hsAgendaFor(d).rows.map(r=>'<li>'+esc(r[0])+(r[1].length?'<ul>'+r[1].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</li>').join('')+'</ul>'}
+function planHS(){
+  const n=new Date(),q=[3,6,9,12].find(x=>x>=n.getMonth()+1),y=q?n.getFullYear():n.getFullYear()+1,def=y+'-'+String(q||3).padStart(2,'0')+'-01';
+  openDlg(`<h3>Plan the next H&S committee</h3>
+  <div class="row"><div><label>Meeting date</label><input id="ph_d" type="date" value="${def}" onchange="$('ph_a').innerHTML=hsHtml(this.value)"></div></div>
+  <p class="muted">Quarterly. Agenda only, as bullet points; the attendee list is the same as the management review. Your supporting notes stay in your own document.</p>
+  <div id="ph_a" style="max-height:52vh;overflow:auto;border:1px solid #ccc;padding:6px 10px">${hsHtml(def)}</div>
+  <div class="row"><button class="btn" onclick="printHS()">Print agenda</button><button class="btn alt" onclick="addHS()">Add to meetings as Planned</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+function printHS(){
+  const d=$('ph_d').value;if(!d)return alert('Choose the meeting date.');const A=hsAgendaFor(d);
+  const org=(orgs[orgId]&&orgs[orgId].name)||orgId,w=window.open('','_blank');if(!w)return alert('Allow pop-ups to print this document.');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>H&S Committee Agenda ${esc(ukd(d))}</title><style>body{font:13px Arial,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0}.hd{border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:12px}li{margin:5px 0}ul ul{margin-top:3px}@media print{body{margin:12mm}}</style></head><body>
+  <div class="hd"><h1>Health and Safety Committee Agenda</h1><div>${esc(org)} · ${esc(ukd(d))}</div></div>
+  ${A.att?'<p><b>Attendees:</b> '+esc(A.att)+'</p>':''}${hsHtml(d)}<script>setTimeout(function(){window.print()},300)<\/script></body></html>`);w.document.close();
+}
+async function addHS(){
+  const d=$('ph_d').value;if(!d)return alert('Choose the meeting date.');
+  if(cache.meets.some(x=>x.type==='H&S committee'&&x.date===d))return alert('An H&S committee meeting is already recorded for that date.');
+  const A=hsAgendaFor(d),p=A.prev||{};
+  await db.collection(C.meets).add({orgId,type:'H&S committee',date:d,status:'Planned',myRole:'Chaired',standards:['ISO 45001'],chair:p.chair||'',attendees:A.att,topMgmt:false,inputs:[],decisions:'',actionsText:'',createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});
+  log('H&S committee planned',d);closeDlg();await load();go('meet');
+}
 function renderMeet(){
   const M=(cache.meets||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button> <button class="btn alt" onclick="planMeet()">Plan next management review</button></p>':''}${mStrip()}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="openMeet()">+ Add meeting</button> <button class="btn alt" onclick="planMeet()">Plan next management review</button> <button class="btn alt" onclick="planHS()">Plan next H&S committee</button></p>':''}${mStrip()}
   <div class="card"><table><tr><th>Date</th><th>Meeting</th><th>Standards</th><th>My part</th><th>Status</th><th>Files</th><th>Checks</th><th></th></tr>
   ${M.map(m=>{const n=filesFor('meeting',m.id).length,w=mWarn(m,n);return `<tr><td>${esc(ukd(m.date))}</td><td>${esc(m.type)}</td><td>${esc((m.standards||[]).map(s=>s.replace('ISO ','')).join(', '))}</td><td>${esc(m.myRole||'')}</td><td><span class="pill ${m.status==='Held'?'done':'open'}">${esc(m.status)}</span></td><td>${n}</td><td>${m.status==='Held'?(w.length?'<span class="pill bad">'+w.length+' gap(s)</span>':'<span class="pill done">Complete</span>'):''}</td><td><button class="btn sm alt" onclick="openMeet('${m.id}')">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No meetings recorded yet.</td></tr>'}</table></div>`;
 }
