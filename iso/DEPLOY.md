@@ -9,11 +9,11 @@ Status of the rules files: written from the rules log (rows 1 to 26, Storage S1 
 2. Actions tab: run "iso-horizon-sync" once by hand (workflow files only run from the default branch). It needs the existing `FIREBASE_SERVICE_ACCOUNT` secret.
 
 ## 2. Firebase console
-1. Authentication > Sign-in method: enable Email/Password. Do NOT enable Anonymous (any rule that checks only "signed in" would then be open to the public).
+1. Authentication > Sign-in method: enable Email/Password. Leave Anonymous exactly as it is (other modules, such as the contractor register and SafeAwards, use it). The ISO rules check that the signed-in user has an `iso_members` record, so an anonymous visitor gets nothing from ISOhub.
 2. Authentication > Users > Add user: your email and a password. Copy the User UID.
 3. Authentication > Settings > Authorised domains: check your live domain (safepark.pro or the github.io one) is listed.
 4. Firestore > Rules: your current rules are an allowlist of named collections with no catch-all, so the ISO collections (all start `iso_`) are denied until the ISO block is added. The merged file (`firestore.rules.merged`, sent in chat, not stored in the repo) is your exact current rules with 190 lines ADDED before `match /globalSettings` and nothing removed or changed. Copy your current rules somewhere safe, paste the merged file over them, Publish.
-5. Storage > Rules: paste `iso/rules/storage-iso.rules` INSIDE the existing `match /b/{bucket}/o { ... }` block, Publish. Accept the prompt to let Storage rules read Firestore (the emailed-link uploads depend on it).
+5. Storage > Rules: your current Storage rules have a block per path and no catch-all, so `iso/...` is denied until the ISO block is added. `storage.rules.merged` (sent in chat) is your exact current rules with the ISO block ADDED before the "GENERAL UPLOADS" section and nothing removed or changed. Copy your current rules somewhere safe, paste the merged file over them, Publish. Accept the prompt to let Storage rules read Firestore (the emailed-link uploads depend on it).
 6. Firestore > Data, create two documents by hand:
    - Collection `iso_orgs`, document ID `gssp`: field `name` (string) = `GSS (Plant) Ltd`.
    - Collection `iso_members`, document ID = your UID: `orgIds` (array) = `["gssp"]`, `role` (string) = `owner`, `name` (string) = `Stephen Graham`, `departments` (array) = empty.
