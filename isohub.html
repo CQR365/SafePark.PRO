@@ -679,7 +679,7 @@ function openAudit(id){
   <p><label>Standards covered</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="au_std" value="${x}" ${st.includes(x)?'checked':''} ${dis} style="width:auto" onchange="toggleStage()"> ${x}</label>`).join('')}</p>
   <div class="row"><div><label>Department audited (departmental audits)</label><select id="au_dept" ${dis}><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${a.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <div class="row"><div><label>Lead auditor</label><input id="au_lead" value="${esc(a.lead||'')}" ${dis}></div><div><label>Team and observers</label><input id="au_team" value="${esc(a.team||'')}" ${dis}></div></div>
-  <label>Clauses covered by this audit</label><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
+  <label>Clauses covered by this audit</label> <button type="button" class="btn alt sm" onclick="tickSuggested('ac','au_dept')" ${dis}>Tick the clauses that suit this department</button><div id="au_cl" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('ac',a.clauses||[],dis)}</div>
   <label>Objectives, criteria and scope of this audit</label><textarea id="au_obj" ${dis}>${esc(a.objectives||'')}</textarea>
   <div id="au_s1">${liveChecks()}<label>Stage 1 readiness (documentation and preparedness for Stage 2)</label>
    <div style="max-height:260px;overflow:auto"><table id="rdy"><tr><th>Clause</th><th>Check</th><th>Status</th><th>Note</th></tr>${items}</table></div></div>
@@ -1248,6 +1248,22 @@ function clPicker(pfx,sel,dis){
   return STANDARDS.map(std=>`<div class="${pfx}_grp" data-std="${std}"><b>${std}</b><div>${(CLMAP[std]||[]).map(c=>`<label style="display:block;font-weight:400"><input type="checkbox" class="${pfx}_c" value="${std}|${c[0]}" ${sel.includes(std+'|'+c[0])?'checked':''} ${dis} style="width:auto"> ${c[0]} ${esc(c[1])}</label>`).join('')}</div></div>`).join('');
 }
 function showCl(pfx,stds){document.querySelectorAll('.'+pfx+'_grp').forEach(g=>{g.style.display=stds.includes(g.dataset.std)?'':'none'})}
+/* clauses that suit a department: Head Office runs the system (4 to 7, audit, review, improvement); every operational department gets people, operations, monitoring and incidents. 8.3 design is never suggested for ISO 9001 because GSS does not design. */
+function suggestClList(dept){
+  const head=/head|office/i.test(dept||''),has=(c,x)=>c===x||c.indexOf(x+'.')===0;
+  const rule=head?['4','5','6','7','9.2','9.3','10.1']:['5.3','5.4','6.1','7.2','7.3','7.4','7.5','8','9.1','10.2'];
+  const out=[];
+  STANDARDS.forEach(std=>(CLMAP[std]||[]).forEach(c=>{
+    if(std==='ISO 9001'&&has(c[0],'8.3'))return;
+    if(rule.some(x=>has(c[0],x)))out.push(std+'|'+c[0])}));
+  return out;
+}
+function tickSuggested(pfx,deptId){
+  const d=$(deptId).value;if(!d)return alert('Choose a department first.');
+  const want=new Set(suggestClList(d));let n=0;
+  document.querySelectorAll('.'+pfx+'_c').forEach(x=>{if(want.has(x.value)&&!x.checked){x.checked=true;n++}});
+  alert(n?'Ticked '+n+' more clauses that suit '+d+'. Nothing was unticked, so adjust any you want.':'Everything that suits '+d+' was already ticked.');
+}
 function pickedCl(pfx){return [...document.querySelectorAll('.'+pfx+'_c:checked')].filter(x=>x.closest('.'+pfx+'_grp').style.display!=='none').map(x=>x.value)}
 
 /* ---------- Objectives and KPIs (iso_objectives) and the three-year audit programme (iso_programme) ---------- */
@@ -1396,7 +1412,7 @@ function openProg(id){
   <div class="row"><div><label>Year</label><select id="p_y">${[1,2,3].map(y=>`<option value="${y}" ${it.year===y?'selected':''}>${esc(yearLabel(y))}</option>`).join('')}</select></div><div><label>Planned month</label><input id="p_m" type="month" value="${esc(it.planned||'')}"></div></div>
   <div class="row"><div><label>Type</label><select id="p_t">${PTYPE.map(x=>`<option ${it.type===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Department</label><select id="p_d"><option value="">(whole system)</option>${cache.depts.map(d=>`<option ${it.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div></div>
   <p><label>Standards</label>${STANDARDS.map(x=>`<label style="display:inline-block;margin-right:14px"><input type="checkbox" class="p_s" value="${x}" ${(it.standards||[]).includes(x)?'checked':''} style="width:auto" onchange="showCl('pc',[...document.querySelectorAll('.p_s:checked')].map(x=>x.value))"> ${x}</label>`).join('')}</p>
-  <label>Clauses to cover (leave empty to decide when the audit is raised)</label><div id="pc_box" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('pc',it.clauses||[],'')}</div>
+  <label>Clauses to cover (leave empty to decide when the audit is raised)</label> <button type="button" class="btn alt sm" onclick="tickSuggested('pc','p_d')">Tick the clauses that suit this department</button><div id="pc_box" style="max-height:170px;overflow:auto;border:1px solid var(--line,#ccd);border-radius:6px;padding:6px 10px">${clPicker('pc',it.clauses||[],'')}</div>
   <div class="row"><div><label>Auditor</label><input id="p_a" value="${esc(it.auditor||'')}"></div><div><label>Process or topic (process audits)</label><input id="p_p" value="${esc(it.topic||'')}"></div></div>
   <label>Criteria and focus (processes, risk, results of previous audits)</label><textarea id="p_f">${esc(it.focus||'')}</textarea>
   <div class="row"><button class="btn" onclick="saveProg('${id||''}')">Save</button>${id?`<button class="btn alt" onclick="delProg('${id}')">Remove</button>`:''}<button class="btn alt" onclick="closeDlg()">Close</button></div>`);
@@ -1417,7 +1433,7 @@ async function autoProg(){
   [1,2,3].forEach(y=>cache.depts.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach((d,i)=>{
     if(all.some(x=>x.dept===d.name&&x.year===y))return;
     const m=FIXM(d.name)?calM(y,FIXM(d.name)):new Date(st.getFullYear()+y-1,st.getMonth()+1+Math.floor(i*11/Math.max(cache.depts.length,1)),1);
-    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),clauses:suggestClList(d.name),auditor:'',focus:'',auto:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   const S9='ISO 9001',S14='ISO 14001',S45='ISO 45001';
   const PROC=[['Purchasing and external providers','Purchase orders, evaluation and monitoring of external providers (clause 8.4)',10],['Competence and training','Competence, training and records across all departments (clause 7.2)',12],
    ['Legal compliance evaluation','Legal register and how compliance is evaluated (14001 and 45001 clause 9.1.2, 6.1.3)',11,[S14,S45],[S14+'|6.1.3',S14+'|9.1.2',S45+'|6.1.3',S45+'|9.1.2']],
@@ -1435,7 +1451,7 @@ async function autoProg(){
   [1,2,3].forEach(y=>cache.depts.filter(d=>/dive|vessel/i.test(d.name)).forEach(d=>{
     if(all.some(x=>x.dept===d.name&&x.year===y&&x.second))return;
     const m=calM(y,/dive/i.test(d.name)?9:11);
-    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
+    batch.set(db.collection(C.programme).doc(),{orgId,year:y,planned:m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'),type:PTYPE[0],dept:d.name,standards:STANDARDS.slice(),clauses:suggestClList(d.name),auditor:'',focus:'Second visit in the year: higher-risk area',auto:true,second:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()});n++}));
   if(!n)return alert('Everything is already planned in each year.');
   if(!confirm('Create '+n+' audits: each department once a year, plus nine process audits each year (roles and responsibilities, purchasing, competence, legal compliance, environmental aspects, hazards and risk assessment, emergency drills, incident investigation and worker consultation) and a second visit for dive and vessels? Head Office is planned for January, Dive for February and Vessels for April; the rest are spread through the other months. Existing items are left alone and you can edit each one afterwards.'))return;
   await batch.commit();log('programme auto-created',n+' items');await load();certTab='prog';go('cert');
