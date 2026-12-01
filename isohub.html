@@ -1693,15 +1693,23 @@ const PKIND=['Supplier','Subcontractor','Self-employed contractor','Chartered-in
 const PSTAT=['Proposed','Approved','Conditional','Suspended','Removed'];
 const PCRIT=['High','Medium','Low'];
 let pvf='';
+const RSC=[1,2,3,4,5];
+const riskBand=n=>!n?'':n<=6?'Low':n<=10?'Medium':'High';
+const riskSel=(id,v,dis)=>`<select id="${id}" ${dis||''} onchange="riskShow()"><option value=""></option>${RSC.map(n=>`<option ${String(v)===String(n)?'selected':''}>${n}</option>`).join('')}</select>`;
+function riskShow(){const l=+($('rk_l')||{}).value,i=+($('rk_s')||{}).value,o=$('rk_o');if(o)o.textContent=l&&i?l*i+' = '+riskBand(l*i):'Choose both'}
+function riskBox(x,dis){return `<div class="card" style="margin:8px 0"><b>Risk to the business</b> <span class="muted">Likelihood x Severity, each 1 to 5. Low 1 to 6, Medium 8 to 10, High 12 to 25.</span>
+  <div class="row"><div><label>Likelihood of failure or non-compliance (1 to 5)</label>${riskSel('rk_l',x.riskL,dis)}</div><div><label>Severity to us if it happens (1 to 5)</label>${riskSel('rk_s',x.riskS,dis)}</div><div><label>Score</label><b id="rk_o">${x.riskL&&x.riskS?x.riskL*x.riskS+' = '+riskBand(x.riskL*x.riskS):'Choose both'}</b></div></div>
+  <label>Why (what they could affect, and what controls you rely on)</label><textarea id="rk_n" ${dis||''}>${esc(x.riskNote||'')}</textarea></div>`}
+function riskRead(){const l=+$('rk_l').value||0,i=+$('rk_s').value||0;return l&&i?{riskL:l,riskS:i,riskScore:l*i,crit:riskBand(l*i),riskNote:$('rk_n').value.trim()}:{riskNote:$('rk_n').value.trim()}}
 function renderProv(){
   if(isStaff()&&!window._pvSync){window._pvSync=1;syncProviders().then(n=>{if(n&&view==='prov')renderProv()}).catch(()=>{})}
   const today=new Date().toISOString().slice(0,10),P=cache.providers.filter(x=>!pvf||x.status===pvf).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const due=cache.providers.filter(x=>x.status!=='Removed'&&x.reviewDue&&x.reviewDue<today).length;
-  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="inviteProv()">+ Invite a provider to apply</button> <button class="btn alt" onclick="openProv()">+ Add external provider manually</button></p>':''}
+  $('main').innerHTML=`${isStaff()?'<p><button class="btn" onclick="inviteProv()">+ Invite a provider to apply</button> <button class="btn alt" onclick="openProv()">+ Add external provider manually</button> <button class="btn alt" onclick="csvProv()">Bulk upload (CSV)</button></p>':''}
   <div class="card"><div class="row"><div style="max-width:300px"><label>Status</label><select onchange="pvf=this.value;renderProv()"><option value="">All (${cache.providers.length})</option>${PSTAT.map(x=>`<option ${pvf===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
   ${due?`<div class="msg">${due} provider review${due>1?'s are':' is'} overdue.</div>`:''}
   <table><tr><th>Provider</th><th>Type</th><th>Supplies</th><th>Department</th><th>Criticality</th><th>Status</th><th>Stage</th><th>Certificates</th><th>Review due</th><th></th></tr>
-  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${esc(x.stage||'')}</td><td>${certCell(x)}</td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td>${isStaff()?provBtns(x):''}<button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="10" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
+  ${P.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td>${esc(x.supplies||'')}</td><td>${esc(x.dept||'')}</td><td>${esc(x.crit||'')}${x.riskScore?' ('+x.riskScore+')':''}</td><td><span class="pill ${x.status==='Approved'?'done':'open'}">${esc(x.status)}</span></td><td>${esc(x.stage||'')}</td><td>${certCell(x)}</td><td>${x.reviewDue&&x.reviewDue<today&&x.status!=='Removed'?'<span class="pill open">Overdue</span> ':''}${esc(ukd(x.reviewDue))}</td><td>${isStaff()?provBtns(x):''}<button class="btn sm alt" onclick="openProv('${x.id}')">Open</button></td></tr>`).join('')||'<tr><td colspan="10" class="muted">No external providers yet. Clause 8.4 needs criteria to evaluate, select, monitor and re-evaluate them, with records.</td></tr>'}</table></div>`;
 }
 function openProv(id){
   const x=id?cache.providers.find(v=>v.id===id):{kind:PKIND[0],status:'Proposed',crit:'Medium'};if(!x)return;
@@ -1712,6 +1720,7 @@ function openProv(id){
   <div class="row"><div><label>Department using them</label><select id="v_d" ${dis}><option value=""></option>${cache.depts.map(d=>`<option ${x.dept===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
   <div><label>Criticality to the service</label><select id="v_c" ${dis}>${PCRIT.map(k=>`<option ${x.crit===k?'selected':''}>${k}</option>`).join('')}</select></div>
   <div><label>Status</label><select id="v_st" ${dis}>${PSTAT.map(k=>`<option ${x.status===k?'selected':''}>${k}</option>`).join('')}</select></div></div>
+ ${riskBox(x,dis)}
   <div class="row"><div><label>Approved on</label><input id="v_a" type="date" value="${esc(x.approvedOn||'')}" ${dis}></div><div><label>Next review due</label><input id="v_r" type="date" value="${esc(x.reviewDue||'')}" ${dis}></div><div><label>Contact</label><input id="v_ct" value="${esc(x.contact||'')}" ${dis}></div></div>
   <label>Evaluation: criteria used and result (competence, certification, insurance, performance)</label><textarea id="v_e" ${dis}>${esc(x.evaluation||'')}</textarea>
   <label>Certificates and insurance held, with expiry dates</label><textarea id="v_ce" ${dis}>${esc(x.certs||'')}</textarea>
@@ -1803,6 +1812,7 @@ function reviewProv(id){
   ${D.map((d,i)=>`<div class="card" style="margin:6px 0"><b>${esc(d.type)}</b> ${esc(d.issuer||'')} ${esc(d.ref||'')}<br>Expires ${esc(ukd(d.expiry))} <span class="pill ${certState(d)==='ok'?'done':'open'}">${st[certState(d)]}</span>
   ${(d.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}
   <label style="display:flex;gap:6px;color:inherit;margin-top:4px"><input type="checkbox" class="rv_ck" data-i="${i}"> Checked: genuine, correct cover, in date</label></div>`).join('')||'<p class="muted">No certificates uploaded.</p>'}
+  ${riskBox(x)}
   <label>Your compliance note</label><textarea id="rv_n">${esc(x.complianceNote||'')}</textarea>
   <label>Reason or corrections needed (if returning to the provider)</label><textarea id="rv_r"></textarea>
   <label>Finance contact email (for approval)</label><input id="rv_f" type="email" value="${esc(localStorage.getItem('iso_fin_email')||'')}">
@@ -1814,7 +1824,7 @@ async function approveProv(id,fin){
   if(cks.some(c=>!c.checked))return alert('Tick "Checked" against every certificate first, or return it to the provider.');
   const fe=$('rv_f').value.trim();if(fin&&!/^\S+@\S+\.\S+$/.test(fe))return alert('Enter the finance contact email.');
   const note=$('rv_n').value.trim(),today=new Date().toISOString().slice(0,10);
-  const base={docs:D,complianceNote:note,complianceBy:me.name||'',complianceOn:today,updatedAt:ts()};
+  const base={...riskRead(),docs:D,complianceNote:note,complianceBy:me.name||'',complianceOn:today,updatedAt:ts()};
   if(x.formId)await db.collection('iso_provider_forms').doc(x.formId).update({stage:'Approved'});
   if(!fin){await db.collection(C.providers).doc(id).update({...base,stage:'Listed',status:'Approved',approvedOn:today,reviewDue:addDays(365)});log('provider approved',x.name);closeDlg();await load();return go('prov')}
   const S=x.submission||{};
@@ -1845,9 +1855,69 @@ async function reqUpdate(id){
   mailProv(x.formId,to,((x.submission||{}).contactName)||'',x.stage==='Listed'?'update':'invite',x.userEmail,note);
 }
 
+
+/* ---------- Bulk upload of existing providers from a CSV ---------- */
+const PCSV=['name','type','supplies','department','contact','email','likelihood','impact','status','approved_on','review_due','certificate_type','certificate_expiry','notes'];
+function csvParse(t){
+  const rows=[];let r=[],c='',q=false;t=t.replace(/^﻿/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}
+    else c+=ch}
+  r.push(c);if(r.some(x=>x.trim()))rows.push(r);return rows;
+}
+const csvDate=v=>{v=(v||'').trim();if(!v)return '';let m=v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=v.match(/^\d{4}-\d{2}-\d{2}$/);return m?v:''};
+function csvTemplate(){
+  const t=PCSV.join(',')+'\n"Example Marine Supplies Ltd","Supplier","Chandlery and ropes","Marine","Jane Smith","jane@example.com",2,3,"Approved","01/03/2026","01/03/2027","Public liability insurance","30/09/2027","Existing supplier"\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='providers-template.csv';a.click();
+}
+function csvProv(){
+  window._csvRows=null;
+  openDlg(`<h3>Bulk upload providers</h3>
+  <p class="muted">For providers you already use. Download the template, fill it in (Excel can save as CSV), then choose the file. Columns: ${PCSV.join(', ')}. Only <b>name</b> is required. Likelihood and impact are 1 to 5 and set the risk score. Type must match one of: ${PKIND.join('; ')}. Status: ${PSTAT.join(', ')}. Dates as DD/MM/YYYY. Providers already on the list with the same name are skipped.</p>
+  <p><button class="btn alt sm" onclick="csvTemplate()">Download template</button></p>
+  <input type="file" id="csv_f" accept=".csv,text/csv" onchange="csvRead(this)">
+  <div id="csv_p" style="margin:10px 0"></div>
+  <div class="row"><button class="btn" id="csv_go" onclick="csvGo()" disabled>Import</button><button class="btn alt" onclick="closeDlg()">Close</button></div>`);
+}
+function csvRead(inp){
+  const f=inp.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{
+    const R=csvParse(String(rd.result));if(R.length<2){$('csv_p').innerHTML='<div class="msg">No rows found.</div>';return}
+    const H=R[0].map(h=>h.trim().toLowerCase().replace(/\s+/g,'_')),ix=k=>H.indexOf(k);
+    if(ix('name')<0){$('csv_p').innerHTML='<div class="msg">The first row must have a "name" column. Use the template.</div>';return}
+    const have=new Set(cache.providers.map(p=>(p.name||'').trim().toLowerCase())),seen=new Set(),out=[],notes=[];
+    R.slice(1).forEach((r,n)=>{
+      const g=k=>ix(k)<0?'':(r[ix(k)]||'').trim(),name=g('name');if(!name)return;
+      const key=name.toLowerCase();if(have.has(key)||seen.has(key)){notes.push(name+': already on the list or repeated, skipped');return}seen.add(key);
+      const kind=PKIND.find(k=>k.toLowerCase()===g('type').toLowerCase())||PKIND[0];
+      let status=PSTAT.find(k=>k.toLowerCase()===g('status').toLowerCase())||'Approved';
+      const l=Math.round(+g('likelihood'))||0,i=Math.round(+g('impact'))||0,okR=l>=1&&l<=5&&i>=1&&i<=5;
+      if(g('likelihood')||g('impact')){if(!okR)notes.push(name+': likelihood and impact must be 1 to 5, risk left blank')}
+      const email=g('email'),cn=g('contact');
+      const d={orgId,name,kind,supplies:g('supplies'),dept:g('department'),status,stage:status==='Approved'?'Listed':'Imported',contact:[cn,email].filter(Boolean).join(', '),contactEmail:email,approvedOn:csvDate(g('approved_on')),reviewDue:csvDate(g('review_due')),evaluation:g('notes'),crit:'Medium',importedFromCsv:true,createdBy:me.uid,createdAt:ts(),updatedBy:me.uid,updatedAt:ts()};
+      if(okR){d.riskL=l;d.riskS=i;d.riskScore=l*i;d.crit=riskBand(l*i)}
+      const ce=csvDate(g('certificate_expiry'));if(ce)d.docs=[{type:g('certificate_type')||'Insurance or certificate',issuer:'',ref:'',expiry:ce,files:[]}];
+      if(g('department')&&!cache.depts.some(x=>x.name===g('department')))notes.push(name+': department "'+g('department')+'" is not one of your departments');
+      out.push(d)});
+    window._csvRows=out;
+    $('csv_p').innerHTML=`<div class="msg ok">${out.length} provider${out.length===1?'':'s'} ready to import.</div>${notes.length?'<div class="msg">'+notes.map(esc).join('<br>')+'</div>':''}${out.length?'<table><tr><th>Name</th><th>Type</th><th>Department</th><th>Risk</th><th>Status</th></tr>'+out.slice(0,50).map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.kind)}</td><td>${esc(d.dept)}</td><td>${d.riskScore?d.riskScore+' '+d.crit:'not set'}</td><td>${esc(d.status)}</td></tr>`).join('')+'</table>'+(out.length>50?'<p class="muted">Showing the first 50.</p>':''):''}`;
+    $('csv_go').disabled=!out.length;
+  };rd.readAsText(f);
+}
+async function csvGo(){
+  const rows=window._csvRows;if(!rows||!rows.length)return;
+  if(!confirm('Import '+rows.length+' provider'+(rows.length===1?'':'s')+'?'))return;
+  $('csv_go').disabled=true;
+  for(let i=0;i<rows.length;i+=400){const b=db.batch();rows.slice(i,i+400).forEach(d=>b.set(db.collection(C.providers).doc(),d));await b.commit()}
+  log('providers imported',rows.length+' from CSV');closeDlg();await load();go('prov');
+}
+
 async function saveProv(id){
   if(!$('v_n').value.trim())return alert('Enter the provider name.');
   const doc={orgId,name:$('v_n').value.trim(),kind:$('v_k').value,supplies:$('v_s').value.trim(),dept:$('v_d').value,crit:$('v_c').value,status:$('v_st').value,approvedOn:$('v_a').value,reviewDue:$('v_r').value,contact:$('v_ct').value.trim(),evaluation:$('v_e').value.trim(),certs:$('v_ce').value.trim(),requirements:$('v_i').value.trim(),updatedBy:me.uid,updatedAt:ts()};
+  Object.assign(doc,riskRead());
   if(id)await db.collection(C.providers).doc(id).update(doc);else{doc.createdBy=me.uid;doc.createdAt=ts();await db.collection(C.providers).add(doc)}
   log('provider saved',doc.name);closeDlg();await load();go('prov');
 }
