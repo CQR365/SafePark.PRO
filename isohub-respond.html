@@ -34,7 +34,10 @@ textarea{min-height:64px}
 .ok{background:#e9f6ee;border-color:#b7dcc4}
 .file{display:block;font-size:14px;margin:2px 0}
 .pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
-.pkb{position:relative;overflow:hidden;text-align:center;margin:0;padding:14px 10px;min-height:52px;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--accent);cursor:pointer}
+.pkb{position:relative;overflow:hidden;text-align:center;margin:0;padding:16px 10px 14px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:600;line-height:1.2;color:var(--accent);cursor:pointer;background:linear-gradient(#fff,#eef4f7);border:2px solid var(--accent);border-radius:12px;box-shadow:0 2px 0 rgba(11,79,108,.35);-webkit-tap-highlight-color:transparent}
+.pkb:active{transform:translateY(2px);box-shadow:none;background:#e1edf2}
+.pkb svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pkb small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
 .pkb input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
 input[type=text],textarea{font-size:16px}
 @media (max-width:480px){.ans{grid-template-columns:1fr 1fr}main{padding:10px}.btn{padding:16px}}
@@ -81,7 +84,7 @@ function draw(){
   <button class="btn alt" onclick="save(false)">Save and finish later</button><button class="btn" onclick="save(true)">Submit answers</button><div id="sv" class="muted"></div></div>`}`;
 }
 const limFor=f=>/^video\//.test(f.type||'')?MAX_VID:MAX_MB;
-function pickers(fn){return `<div class="pk"><label class="btn alt pkb">Take a photo<input type="file" accept="image/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb">Record a video<input type="file" accept="video/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb">Choose photos, videos or files<input type="file" multiple accept="image/*,video/*,${DOCS}" onchange="${fn}(this)"></label></div><div class="muted">Photos and documents up to ${MAX_MB} MB, videos up to ${MAX_VID} MB. On a phone, a video over about a minute may be large: use Wi-Fi if you can.</div>`}
+function pickers(fn){return `<div class="pk"><label class="btn alt pkb"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take a photo<small>Opens the camera</small><input type="file" accept="image/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>Record a video<small>Up to 200 MB</small><input type="file" accept="video/*" capture="environment" onchange="${fn}(this)"></label><label class="btn alt pkb"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg>Choose files<small>Photos, videos, documents</small><input type="file" multiple accept="image/*,video/*,${DOCS}" onchange="${fn}(this)"></label></div><div class="muted">Photos and documents up to ${MAX_MB} MB, videos up to ${MAX_VID} MB. On a phone, a video over about a minute may be large: use Wi-Fi if you can.</div>`}
 async function putFile(path,f,out){const task=storage.ref(path).put(f);task.on('state_changed',sn=>{out.textContent='Uploading '+f.name+' '+Math.round(100*sn.bytesTransferred/sn.totalBytes)+'%'});const snap=await task;return snap.ref.getDownloadURL()}
 function pick(i,v){S.items[i].answer=v;document.querySelectorAll('input[name=a'+i+']').forEach(r=>r.parentNode.classList.toggle('on',r.checked));const d=S.items.filter(x=>x.answer).length;$('prog').textContent=d+' of '+S.items.length+' answered'}
 async function up(i,input){
