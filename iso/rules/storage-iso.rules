@@ -22,6 +22,10 @@ function isoReqOpen(reqId, org) {
   let d = firestore.get(/databases/(default)/documents/iso_requests/$(reqId)).data;
   return d.orgId == org && d.status in ['Open', 'Returned'];
 }
+function isoPfOpen(formId, org) {
+  let d = firestore.get(/databases/(default)/documents/iso_provider_forms/$(formId)).data;
+  return d.orgId == org && d.stage in ['Open', 'Returned'];
+}
 // Photos and documents up to 25 MB; videos up to 200 MB
 function isoOkFile() {
   return (request.resource.size < 25 * 1024 * 1024
@@ -45,4 +49,8 @@ match /iso/{orgId}/evidence/{folder}/{file} {
   // get only (never list), and only while the set or request is still open.
   allow get: if folder.matches('.+~.+') && isoSetOpen(folder.split('~')[0], orgId);
   allow get: if folder.matches('req_.+') && isoReqOpen(folder.replace('req_', ''), orgId);
+
+  // Respondents with no login: provider certificates (folder = pf_formId), only while the form is open
+  allow create: if folder.matches('pf_.+') && isoOkFile() && isoPfOpen(folder.replace('pf_', ''), orgId);
+  allow get: if folder.matches('pf_.+') && isoPfOpen(folder.replace('pf_', ''), orgId);
 }
