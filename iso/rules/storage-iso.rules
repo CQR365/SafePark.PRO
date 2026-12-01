@@ -40,4 +40,9 @@ match /iso/{orgId}/evidence/{folder}/{file} {
 
   // Respondents with no login: evidence requests (folder = req_requestId)
   allow create: if folder.matches('req_.+') && isoOkFile() && isoReqOpen(folder.replace('req_', ''), orgId);
+
+  // Respondents need to read back the one file they just uploaded (getDownloadURL needs read access).
+  // get only (never list), and only while the set or request is still open.
+  allow get: if folder.matches('.+~.+') && isoSetOpen(folder.split('~')[0], orgId);
+  allow get: if folder.matches('req_.+') && isoReqOpen(folder.replace('req_', ''), orgId);
 }
