@@ -88,6 +88,14 @@ input.tf{max-width:300px;margin-bottom:8px;border-radius:9px;box-shadow:0 2px 3p
 .kpi.link{cursor:pointer}.kpi.link:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 1px 0 #fff inset,0 -4px 0 rgba(11,79,108,.14) inset,0 12px 20px rgba(20,32,43,.20),0 3px 5px rgba(20,32,43,.14)}
 .kpi.link:active{transform:translateY(1px);box-shadow:0 1px 0 #fff inset,0 3px 6px rgba(20,32,43,.20)}
 .kpi.link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.kpi.ok{border-top:5px solid #1b7a43}.kpi.warn{border-top:5px solid #d99a00}.kpi.bad{border-top:5px solid #b3261e}
+.kpi.bad b{color:var(--bad)}
+.kpi .st{position:absolute;top:8px;right:12px;font-weight:700;font-size:16px;line-height:1}
+.kpi.ok .st{color:#1b7a43}.kpi.warn .st{color:#b57a00}.kpi.bad .st{color:#b3261e}
+.kpi small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}
+.kpis .kpi{display:flex;flex-direction:column}.kpi .bar{margin-top:auto}.kpi .bar:not(:first-child){position:relative}.kpi small{margin-bottom:10px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-bottom:14px}.dgrid .card{margin-bottom:0}
+@media (max-width:520px){.dgrid{grid-template-columns:1fr}}
 .muted{color:var(--mute);font-size:13px}
 a{color:var(--accent)}
 .card>label+select{max-width:300px}
@@ -213,21 +221,46 @@ function dash(){
   const openF=F.filter(f=>f.status!=='Closed');
   const openA=A.filter(a=>a.status!=='Closed');
   const late=openA.filter(a=>a.due&&a.due<today);
+  const kp=(cls,act,num,label,sub,bar)=>`<div class="kpi link ${cls}" tabindex="0" role="button" onclick="${act}"><span class="st">${cls==='ok'?'✓':cls==='bad'?'!':cls==='warn'?'•':''}</span><b>${num}</b>${label}${sub?`<small>${sub}</small>`:''}${bar!=null?`<div class="bar"><div class="${bar>=80?'g':bar>=40?'a':'r'}" style="width:${Math.max(0,Math.min(100,bar))}%"></div></div>`:''}</div>`;
+  const stt=(n,bad)=>n?(bad?'bad':'warn'):'ok';
+  const qx=qStats(qSets()),lg=legStats(),sv=svStats(),evAvg=Math.round(STANDARDS.reduce((t,x)=>t+evPct(x),0)/STANDARDS.length);
+  const chk=chkData().filter(x=>x.state==='Checked').length,nd=cache.depts.length,setupPct=isStaff()?Math.round(100*setupList().filter(x=>x.done).length/setupList().length):0;
+  /* next audits: this cycle year's unraised audits that are behind, then the coming ones */
+  const now=new Date(),thisM=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),cs=cyc().start;
+  const cy=cs?Math.min(3,Math.max(1,Math.floor((now-new Date(cs))/31557600000)+1)):0;
+  const pl=items().filter(x=>!x.auditId&&x.planned).sort((a,b)=>a.planned.localeCompare(b.planned));
+  const nextA=[...pl.filter(x=>x.year===cy&&x.planned<thisM).map(x=>[x,true]),...pl.filter(x=>x.planned>=thisM).map(x=>[x,false])].slice(0,6);
+  const mon=v=>v.slice(5,7)+'/'+v.slice(0,4);
+  /* recent activity, built from what is already loaded */
+  const sec=v=>(v&&v.seconds)||0,ev=[];
+  mine(cache.requests).forEach(r=>{if(sec(r.createdAt))ev.push([sec(r.createdAt),'Request raised',r.ref+' · '+r.dept]);if(sec(r.answeredAt))ev.push([sec(r.answeredAt),'Request answered',r.ref+' · '+r.dept])});
+  cache.findings.forEach(f=>{if(sec(f.createdAt))ev.push([sec(f.createdAt),'Finding raised',(f.ref||'')+' · '+(f.type||'')])});
+  mine(cache.actions).forEach(a=>{if(sec(a.createdAt))ev.push([sec(a.createdAt),'Action created',a.ref||''])});
+  (cache.sets||[]).forEach(x=>{if(sec(x.answeredAt))ev.push([sec(x.answeredAt),'Question set answered',(x.ref||'')+' · '+(x.dept||'')])});
+  (cache.surveys||[]).forEach(x=>{if(sec(x.answeredAt))ev.push([sec(x.answeredAt),'Client questionnaire answered',(x.ref||'')+' · '+(x.clientName||'')])});
+  ev.sort((a,b)=>b[0]-a[0]);
+  const when=t=>new Date(t*1000).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   $('main').innerHTML=`<p class="muted" style="text-align:right;margin:0">Updated ${window._loadedAt?window._loadedAt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''} (refreshes itself every minute) <button class="btn sm alt" onclick="load()">Refresh now</button></p><h3 class="sec">Needs your attention</h3><div class="kpis">
-    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${open.length}</b>requests waiting for an answer</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b style="color:var(--bad)">${overdue.length}</b>requests overdue</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('req')"><b>${toReview.length}</b>answers to review</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('find')"><b>${openF.length}</b>open findings</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b>${openA.length}</b>open actions</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('act')"><b style="color:var(--bad)">${late.length}</b>actions overdue</div>
+    ${kp(stt(open.length),"go('req')",open.length,'requests waiting for an answer')}
+    ${kp(stt(overdue.length,1),"go('req')",overdue.length,'requests overdue')}
+    ${kp(stt(toReview.length),"go('req')",toReview.length,'answers to review')}
+    ${kp(stt(openF.length),"go('find')",openF.length,'open findings')}
+    ${kp(stt(openA.length),"go('act')",openA.length,'open actions')}
+    ${kp(stt(late.length,1),"go('act')",late.length,'actions overdue')}
   </div><h3 class="sec">Where we stand</h3><div class="kpis">
-    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${qStats(qSets()).ansP}%</b>audit questions answered (${qStats(qSets()).conP}% conforming)</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="legalTab='register';go('legal')"><b>${legStats().evP}%</b>legal register evaluated (${legStats().eviP}% evidenced, ${legStats().okP}% compliant)</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${(cache.sets||[]).filter(x=>x.status==='Answered').length}</b>question sets answered, to review</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="certTab='evmap';go('cert')"><b>${Math.round(STANDARDS.reduce((t,x)=>t+evPct(x),0)/STANDARDS.length)}%</b>of clauses have evidence</div>
-    ${isStaff()?`<div class="kpi link" tabindex="0" role="button" onclick="go('setup')"><b>${Math.round(100*setupList().filter(x=>x.done).length/setupList().length)}%</b>of the setup is done</div>`:''}
-    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${chkData().filter(x=>x.state==='Checked').length} / ${cache.depts.length}</b>departments checked in the last 30 days</div>
-    <div class="kpi link" tabindex="0" role="button" onclick="go('sets')"><b>${svStats().avg?svStats().avg+' / 5':'-'}</b>client satisfaction (${svStats().got} questionnaires returned)</div>
+    ${kp('',"go('sets')",qx.ansP+'%','audit questions answered',qx.conP+'% conforming',qx.ansP)}
+    ${kp('',"legalTab='register';go('legal')",lg.evP+'%','legal register evaluated',lg.eviP+'% evidenced · '+lg.okP+'% compliant',lg.evP)}
+    ${kp('',"go('sets')",(cache.sets||[]).filter(x=>x.status==='Answered').length,'question sets answered','waiting for your review')}
+    ${kp('',"certTab='evmap';go('cert')",evAvg+'%','of clauses have evidence','',evAvg)}
+    ${isStaff()?kp('',"go('setup')",setupPct+'%','of the setup is done','',setupPct):''}
+    ${kp('',"go('sets')",chk+' / '+nd,'departments checked','in the last 30 days',nd?Math.round(100*chk/nd):0)}
+    ${kp('',"go('sets')",sv.avg?sv.avg+' / 5':'-','client satisfaction',sv.got+' questionnaire'+(sv.got===1?'':'s')+' returned',sv.avg?Math.round(sv.avg*20):0)}
+  </div>
+  <div class="dgrid">
+    <div class="card"><b>Next audits due</b><div class="muted">From your audit programme. Open one to raise it.</div>
+      ${nextA.length?`<table>${nextA.map(([x,lt])=>`<tr style="cursor:pointer" onclick="certTab='prog';progYear=${x.year};go('cert')"><td style="white-space:nowrap">${esc(mon(x.planned))}</td><td>${esc(x.topic?'Process audit: '+x.topic:'Departmental audit')}<div class="muted">${esc(x.dept||'Whole system')}</div></td><td>${lt?'<span class="pill bad">Not yet raised</span>':''}</td></tr>`).join('')}</table>`:'<p class="muted">Nothing planned yet. Set up the audit programme under Certification.</p>'}</div>
+    <div class="card"><b>Recent activity</b><div class="muted">The latest answers and items raised.</div>
+      ${ev.length?`<table>${ev.slice(0,8).map(e=>`<tr><td style="white-space:nowrap">${esc(when(e[0]))}</td><td>${esc(e[1])}<div class="muted">${esc(e[2])}</div></td></tr>`).join('')}</table>`:'<p class="muted">Nothing yet.</p>'}</div>
   </div>
     <div class="card"><b>${esc(orgs[orgId]?.name||orgId)}</b><div class="muted">Request → answer with evidence → review → finding → corrective action → closure. Use the tabs above.</div></div>`;
 }
