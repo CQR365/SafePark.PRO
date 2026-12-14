@@ -19,6 +19,11 @@ header h1{font-size:18px;margin:0}
 main{max-width:720px;margin:0 auto;padding:14px}
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .muted{color:var(--mute);font-size:14px}
+.info{margin:8px 0;border:1px solid var(--line);border-radius:8px;background:#f7f9fa}
+.info summary{cursor:pointer;padding:10px 12px;font-size:15px;font-weight:600;color:var(--accent);list-style:none}
+.info summary::-webkit-details-marker{display:none}
+.info .ib{display:inline-block;width:20px;height:20px;line-height:18px;text-align:center;border:2px solid var(--accent);border-radius:50%;font-size:13px;margin-right:6px}
+.info>div{padding:0 12px 8px;font-size:15px}.info p{margin:2px 0 10px}
 label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
 input[type=text],textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 textarea{min-height:64px}
@@ -78,7 +83,7 @@ function draw(){
   <div class="bar"><div style="width:${S.items.length?Math.round(100*done/S.items.length):0}%"></div></div><div class="muted" id="prog">${done} of ${S.items.length} answered</div></div>
   ${S.brief?`<div class="card"><b>What this is</b><div>${esc(S.brief.what)}</div><b>What we need from you</b><div>${esc(S.brief.need)}</div><b>Please have ready</b><ul>${(S.brief.ready||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}
   ${L?'<div class="msg ok">This question set has been submitted'+(S.answeredByName?' by '+esc(S.answeredByName):'')+'. Thank you. It can no longer be changed here.</div>':''}
-  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc([it.std].concat(it.also||[]).length>1?'ISO '+[it.std].concat(it.also||[]).map(x=>x.replace('ISO ','')).join(' / '):it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}
+  ${S.items.map((it,i)=>`<div class="card"><div class="muted">${esc([it.std].concat(it.also||[]).length>1?'ISO '+[it.std].concat(it.also||[]).map(x=>x.replace('ISO ','')).join(' / '):it.std)} ${esc(it.cl)}</div><b>${esc(it.text)}</b>${it.ev?'<div class="muted">Evidence expected</div>':''}${it.g?`<details class="info"><summary><span class="ib">i</span> What is expected</summary><div><b>What this is asking</b><p>${esc(it.g.m)}</p><b>Where to find it</b><p>${esc(it.g.w)}</p><b>What to attach</b><p>${esc(it.g.a)}</p><p class="muted">If you do not have it, answer Partly or No and say why in the note. That is fine and helps us improve.</p></div></details>`:''}
    <div class="ans">${ANS.map(a=>`<label class="${it.answer===a?'on':''}"><input type="radio" name="a${i}" value="${a}" ${it.answer===a?'checked':''} ${L?'disabled':''} onchange="pick(${i},this.value)"><span>${a}</span></label>`).join('')}</div>
    <label>Note</label><textarea id="n${i}" ${L?'disabled':''} oninput="S.items[${i}].note=this.value">${esc(it.note||'')}</textarea>
    <div id="f${i}">${(it.files||[]).map(f=>`<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>
